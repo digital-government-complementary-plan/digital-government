@@ -13,7 +13,7 @@
 //    手続から分かること（被相続人の死亡による相続）は、保存せず、そのつど計算して並べる。
 //
 // 台帳の保存形式（dev/SAVE_FORMAT.md）
-//   ledger: {
+//   ledger: {  （relations: 親子・婚姻。下の「親族関係の台帳」を参照）
 //     people:  { [pid]: { history: [ { id, date, kind, value, note } ] } },     kind = address / name / other
 //     estates: { [不動産id]: { events: [ { id, date, cause, text } ] } },
 //     notSame: [ "pidA|pidB", ... ]       // 「別人です」と確認した組（同一人物の候補に出さない）
@@ -64,25 +64,19 @@
     top(data.parents, "parent");
     if (data.spouse && Array.isArray(data.spouse.substitutes)) sub(data.spouse.substitutes);
   }
-  // 個体ID（pid）のない人物に振る。1つの手続の中で pid が重なっていたら、後の人に振り直す。振った数を返す
+  // 個体ID（pid）のない人物に振る。振った数を返す。
+  // 同じ pid が1つの手続の中に複数あるのは、同じ人が複数の資格で入っている（二重資格）ので、振り直さない
   function ensurePids(data) {
     if (!data || typeof data !== "object") return 0;
     let n = 0;
-    const seen = {};
-    if (data.deceased && typeof data.deceased === "object") {
-      if (!data.deceased.pid) { data.deceased.pid = newPid(); n++; }
-      seen[data.deceased.pid] = true;
-    }
-    walkPersons(data, (p) => {
-      if (!p.pid || seen[p.pid]) { p.pid = newPid(); n++; }
-      seen[p.pid] = true;
-    });
+    if (data.deceased && typeof data.deceased === "object" && !data.deceased.pid) { data.deceased.pid = newPid(); n++; }
+    walkPersons(data, (p) => { if (!p.pid) { p.pid = newPid(); n++; } });
     return n;
   }
 
   // ---- 台帳（ledger）の形を整える（型が崩れていても読み込む） ----
   function normalizeLedger(raw) {
-    const out = { people: {}, estates: {}, notSame: [] };
+    const out = { people: {}, estates: {}, notSame: [], relations: normRelations(raw && raw.relations) };
     if (!raw || typeof raw !== "object") return out;
     if (raw.people && typeof raw.people === "object") {
       Object.keys(raw.people).forEach((k) => {
@@ -326,10 +320,400 @@
     delete ledger.people[from];
   }
 
+  // ============================================================
+  // 二重資格（同じ人が、1つの手続の中に、複数の資格で入っている）
+  // ============================================================
+  //  資格: spouse=配偶者 / child=子（養子を含む）/ substitute=代襲相続人（子の系統）/ parent=親
+  //        / sibling=兄弟姉妹 / sibling_sub=代襲相続人（兄弟姉妹の子）
+  //  ・同じ人は、同じ pid を持つ。pid が同じ人が、1つの手続の中に2つ以上あれば、二重資格者。
+  //  ・数次相続で、亡くなった相続人（死亡後に死亡）の相続人として入っている欄（after_heir）は、別の相続なので、二重資格に数えない。
+  //  ・相続分（法定相続分）の扱い（app.js の legalShareMap）:
+  //      同順位の資格（子と代襲相続人、兄弟姉妹と、その子）… 資格ごとの相続分を、合算する（孫養子。登記先例・実務）
+  //      異順位の資格 … 上位の資格だけ（子と兄弟姉妹の資格なら、子だけ）
+  //      配偶者と兄弟姉妹の資格 … 既定は、配偶者としてだけ（登記実務）。「両方」を選べば、合算する（学説）
+  const CAP_PRIORITY = ["spouse", "child", "parent", "sibling", "substitute", "sibling_sub"];
+  const CAP_RANK = { spouse: 0, child: 1, substitute: 1, parent: 2, sibling: 3, sibling_sub: 3 };
+  const plainRole = (r) => String(r || "").replace(/[（）()]/g, "").trim();
+
+  // 手続（または、図の入力 state）の人物を、資格つきで一覧にする（entry = { p, capacity, parent, list }）。
+  // list は、その人が入っている配列（取り除くときに使う）。配偶者は null
+  function entriesOf(data) {
+    const out = [];
+    if (!data) return out;
+    const dd = data.deceased ? data.deceased.death : "";
+    const kind = (p) => deathKindOf(p, dd);
+    const add = (p, capacity, parent, list) => out.push({ p, capacity, parent: parent || null, list: list || null });
+    const subs = (arr, parent, cap) => {
+      (arr || []).forEach((s) => {
+        if (!s || typeof s !== "object") return;
+        add(s, kind(parent) === "after" ? "after_heir" : cap, parent, arr);
+        subs(s.substitutes, s, cap);
+      });
+    };
+    if (data.spouse && typeof data.spouse === "object" && data.spouse.name) {
+      add(data.spouse, "spouse", null, null);
+      subs(data.spouse.substitutes, data.spouse, "after_heir");
+    }
+    (data.children || []).forEach((c) => { if (c && typeof c === "object") { add(c, "child", null, data.children); subs(c.substitutes, c, "substitute"); } });
+    (data.siblings || []).forEach((c) => { if (c && typeof c === "object") { add(c, "sibling", null, data.siblings); subs(c.substitutes, c, "sibling_sub"); } });
+    (data.parents || []).forEach((c) => { if (c && typeof c === "object") add(c, "parent", null, data.parents); });
+    return out;
+  }
+  function capLabel(e) {
+    const p = e.p;
+    const par = e.parent ? "（被代襲者：" + (e.parent.name || "氏名未入力") + "）" : "";
+    switch (e.capacity) {
+      case "spouse": return "配偶者";
+      case "child": return p.isAdopted ? "養子（子）" : "子";
+      case "substitute": return "代襲相続人" + par;
+      case "parent": return "親";
+      case "sibling": return "兄弟姉妹";
+      case "sibling_sub": return "代襲相続人（兄弟姉妹の子）" + par;
+      default: return "";
+    }
+  }
+  const CAP_NAMES = { spouse: "配偶者", child: "子（養子）", substitute: "代襲相続人", parent: "親", sibling: "兄弟姉妹", sibling_sub: "代襲相続人（兄弟姉妹の子）" };
+  function capShort(e) {
+    return e.capacity === "child" ? (e.p.isAdopted ? "養子" : "子") : ({ spouse: "配偶者", substitute: "代襲者", parent: "親", sibling: "兄弟姉妹", sibling_sub: "甥姪" })[e.capacity] || "";
+  }
+  const capsOf = (g) => CAP_PRIORITY.filter((c) => g.some((e) => e.capacity === c));
+
+  // 二重資格者の一覧: [ { pid, name, caps:[資格], entries:[ { id, capacity, label, role } ] } ]
+  function dualGroups(data) {
+    const by = {};
+    entriesOf(data).forEach((e) => {
+      if (!e.p.pid || e.capacity === "after_heir") return;
+      (by[e.p.pid] = by[e.p.pid] || []).push(e);
+    });
+    return Object.keys(by).filter((k) => by[k].length >= 2).map((pid) => {
+      const g = by[pid];
+      return { pid, name: g[0].p.name || "", caps: capsOf(g), entries: g.map((e) => ({ id: e.p.id, capacity: e.capacity, label: capLabel(e), role: plainRole(e.p.role) })) };
+    });
+  }
+  // 同じ手続の中で、氏名と生年月日が同じなのに、pid が違う人（二重資格かもしれない）
+  function dualCandidates(data) {
+    const es = entriesOf(data).filter((e) => e.capacity !== "after_heir");
+    const out = [];
+    for (let i = 0; i < es.length; i++) {
+      for (let j = i + 1; j < es.length; j++) {
+        const a = es[i].p, b = es[j].p;
+        if (!a.pid || !b.pid || a.pid === b.pid || !a.name || a.name !== b.name) continue;
+        if (!hasDate(a.birth) || a.birth !== b.birth) continue;
+        out.push({ name: a.name, aId: a.id, aLabel: capLabel(es[i]), bId: b.id, bLabel: capLabel(es[j]) });
+      }
+    }
+    return out;
+  }
+  // 二重資格者を、一覧図に載せる資格の既定（利用者が選ばないとき）
+  function defaultShow(caps, policy) {
+    const has = (c) => caps.indexOf(c) >= 0;
+    if (has("spouse") && (has("sibling") || has("sibling_sub")) && !(policy && policy.spouseSibling === "both")) return ["spouse"];
+    const orders = {};
+    caps.forEach((c) => { if (CAP_RANK[c] > 0) orders[CAP_RANK[c]] = true; });
+    const ranks = Object.keys(orders).map(Number).sort((a, b) => a - b);
+    if (ranks.length > 1) return caps.filter((c) => c === "spouse" || CAP_RANK[c] === ranks[0]);
+    return caps.slice();
+  }
+  function wrapText(text, width) {
+    const chars = Array.from(String(text)), out = [];
+    for (let i = 0; i < chars.length; i += width) out.push(chars.slice(i, i + width).join(""));
+    return out;
+  }
+  function removeEntry(st, e) {
+    if (e.capacity === "spouse") { st.spouse = null; return; }
+    if (e.list) { const i = e.list.indexOf(e.p); if (i >= 0) e.list.splice(i, 1); }
+  }
+  // 一覧図・説明図の入力（state）に、二重資格者の表示方式を当てて、新しい state を返す（元は変えない）
+  //   opts = { certified: 一覧図か, mode: "duplicate"|"single", show: { [pid]: [資格] }, policy: { spouseSibling } }
+  //   duplicate … 資格ごとに枠を分けて、重複して書き、「同一人物」を付記する
+  //   single    … 1つの枠に書く。載せる資格を選べる（選ばなければ、既定）。枠は、載せる資格のうち、先の資格の位置に出し、
+  //               ほかの載せる資格は「兼 …」と付記する。載せない資格の枠は、書かない
+  //   相続関係説明図（certified=false）は、いつも duplicate
+  function applyDualDisplay(state, opts) {
+    const o = opts || {};
+    const st = JSON.parse(JSON.stringify(state));
+    const mode = (o.certified !== false && o.mode === "single") ? "single" : "duplicate";
+    const by = {};
+    entriesOf(st).forEach((e) => {
+      if (!e.p.pid || e.capacity === "after_heir") return;
+      (by[e.p.pid] = by[e.p.pid] || []).push(e);
+    });
+    const nameOfEntry = (e) => plainRole(e.p.role) || capShort(e);
+    Object.keys(by).forEach((pid) => {
+      const g = by[pid];
+      if (g.length < 2) return;
+      if (mode === "duplicate") {
+        g.forEach((e) => {
+          const others = g.filter((x) => x !== e).map(nameOfEntry);
+          e.p.notes = (e.p.notes || []).concat(wrapText("※「" + others.join("」「") + "」欄と同一人物", 13));
+        });
+        return;
+      }
+      const caps = capsOf(g);
+      let show = (o.show && Array.isArray(o.show[pid])) ? o.show[pid].filter((c) => caps.indexOf(c) >= 0) : [];
+      if (!show.length) show = defaultShow(caps, o.policy);
+      const picked = g.filter((e) => show.indexOf(e.capacity) >= 0);
+      const primary = picked.slice().sort((a, b) => CAP_PRIORITY.indexOf(a.capacity) - CAP_PRIORITY.indexOf(b.capacity))[0] || g[0];
+      g.forEach((e) => { if (e !== primary) removeEntry(st, e); });
+      picked.forEach((e) => {
+        if (e === primary) return;
+        let t = "兼 " + nameOfEntry(e);
+        if ((e.capacity === "substitute" || e.capacity === "sibling_sub") && e.parent && e.parent.death) t += "（被代襲者 " + e.parent.death + "死亡）";
+        primary.p.notes = (primary.p.notes || []).concat(wrapText(t, 13));
+      });
+    });
+    return st;
+  }
+  // pid が同じ人を1人にまとめるための、先頭の人（estateUnits と同じ順）を選ぶときに使う
+  function dedupeByPid(list) {
+    const seen = {};
+    return list.filter((u) => {
+      if (!u || !u.pid) return true;
+      if (seen[u.pid]) return false;
+      seen[u.pid] = true;
+      return true;
+    });
+  }
+
+  // ============================================================
+  // 親族関係の台帳（親子・婚姻・縁組）
+  // ============================================================
+  //  ledger.relations = {
+  //    parentChild: [ { id, parent: pid, child: pid, kind: "natural"|"adoptive", adoptedOn: "和暦" } ],
+  //    marriages:   [ { id, a: pid, b: pid, on: "和暦", endedOn: "和暦（離婚など。死別は、死亡年月日から分かる）" } ]
+  //  }
+  //  ・「誰が誰の親か」「誰と誰が夫婦か」という、被相続人（中心）が変わっても変わらない事実を、pid で持つ。
+  //  ・各手続の親族（子・親・兄弟姉妹・配偶者・代襲者）は、被相続人から見た入力。台帳と突き合わせて、食い違いを知らせる。
+  //  ・各手続の入力から台帳へ登録するとき（importRelations）の仮定: 被相続人の実子（養子・非嫡出子でない）は、配偶者の実子でもある。
+  //    違えば、台帳の画面で直す（継子・連れ子など）。
+  function normRelations(raw) {
+    const out = { parentChild: [], marriages: [] };
+    if (!raw || typeof raw !== "object") return out;
+    (Array.isArray(raw.parentChild) ? raw.parentChild : []).forEach((r) => {
+      if (!r || typeof r !== "object" || !r.parent || !r.child) return;
+      out.parentChild.push({ id: r.id || newEntryId(), parent: String(r.parent), child: String(r.child), kind: r.kind === "adoptive" ? "adoptive" : "natural", adoptedOn: String(r.adoptedOn || "") });
+    });
+    (Array.isArray(raw.marriages) ? raw.marriages : []).forEach((m) => {
+      if (!m || typeof m !== "object" || !m.a || !m.b) return;
+      out.marriages.push({ id: m.id || newEntryId(), a: String(m.a), b: String(m.b), on: String(m.on || ""), endedOn: String(m.endedOn || "") });
+    });
+    return out;
+  }
+  // 各手続の入力から、親族関係を台帳に登録する（追加のみ。すでにあるものは変えない）。追加した件数を返す
+  function importRelations(casesList, ledger) {
+    const rel = ledger.relations = ledger.relations || normRelations(null);
+    let added = 0;
+    const hasPC = (par, ch) => rel.parentChild.some((r) => r.parent === par && r.child === ch);
+    const addPC = (par, ch, kind) => {
+      if (!par || !ch || par === ch || hasPC(par, ch)) return;
+      rel.parentChild.push({ id: newEntryId(), parent: par, child: ch, kind, adoptedOn: "" });
+      added++;
+    };
+    const addMar = (a, b) => {
+      if (!a || !b || a === b) return;
+      if (rel.marriages.some((m) => (m.a === a && m.b === b) || (m.a === b && m.b === a))) return;
+      rel.marriages.push({ id: newEntryId(), a, b, on: "", endedOn: "" });
+      added++;
+    };
+    casesList.forEach((c) => {
+      const d = c.data || {}, dec = d.deceased || {};
+      if (!dec.pid) return;
+      const dd = dec.death || "";
+      const sp = d.spouse && d.spouse.name && d.spouse.pid ? d.spouse : null;
+      if (sp) addMar(dec.pid, sp.pid);
+      // 子の系統（亡くなって数次相続になった人の相続人は、親子かどうか分からないので、登録しない）
+      const kids = (arr, parentPid, other) => (arr || []).forEach((k) => {
+        if (!k || typeof k !== "object" || !k.pid) return;
+        addPC(parentPid, k.pid, k.isAdopted ? "adoptive" : "natural");
+        if (other && !k.isAdopted && !k.isIllegitimate) addPC(other, k.pid, "natural");
+        if (deathKindOf(k, dd) !== "after") kids(k.substitutes, k.pid, null);
+      });
+      kids(d.children, dec.pid, sp ? sp.pid : null);
+      const parentsList = (d.parents || []).filter((p) => p && p.pid);
+      parentsList.forEach((p) => addPC(p.pid, dec.pid, "natural"));
+      (d.siblings || []).forEach((s) => {
+        if (!s || !s.pid) return;
+        let linked = parentsList;
+        if (s.isHalfBlood) { const key = s.halfBloodParent === "father" ? "父" : "母"; linked = parentsList.filter((p) => String(p.role || "").indexOf(key) >= 0); }
+        linked.forEach((p) => addPC(p.pid, s.pid, "natural"));
+        if (deathKindOf(s, dd) !== "after") kids(s.substitutes, s.pid, null);
+      });
+    });
+    return added;
+  }
+  // 台帳から見た、ある人（中心）の親族
+  function deriveFamily(rel, center) {
+    const spouses = [];
+    (rel.marriages || []).forEach((m) => {
+      if (m.endedOn) return;
+      if (m.a === center) spouses.push(m.b); else if (m.b === center) spouses.push(m.a);
+    });
+    const children = rel.parentChild.filter((r) => r.parent === center).map((r) => ({ pid: r.child, kind: r.kind, adoptedOn: r.adoptedOn }));
+    const parents = rel.parentChild.filter((r) => r.child === center).map((r) => ({ pid: r.parent, kind: r.kind }));
+    const sib = {};
+    parents.forEach((pp) => rel.parentChild.filter((r) => r.parent === pp.pid && r.child !== center).forEach((r) => { (sib[r.child] = sib[r.child] || []).push(pp.pid); }));
+    const siblings = Object.keys(sib).map((pid) => ({ pid, via: sib[pid] }));
+    return { spouses, children, parents, siblings };
+  }
+  // 台帳から見て、中心の相続で、その人がどの資格になるか（pid → 資格の一覧）。persons[pid] = { name, birth, death }
+  // 子の系統は、先に亡くなった子の子（代襲）まで。縁組前に生まれた子は、養子の代襲相続人になれない（民法887条2項ただし書）
+  function graphCapacities(rel, persons, center, decDeath) {
+    const caps = {};
+    const put = (pid, cap) => { (caps[pid] = caps[pid] || []); if (caps[pid].indexOf(cap) < 0) caps[pid].push(cap); };
+    const died = (pid) => { const p = persons[pid]; return p && p.death ? deathKindOf(p, decDeath) : "alive"; };
+    const fam = deriveFamily(rel, center);
+    fam.spouses.forEach((pid) => { if (died(pid) !== "before") put(pid, "spouse"); });
+    const descend = (parentPid, viaAdoption) => {
+      rel.parentChild.filter((r) => r.parent === parentPid).forEach((r) => {
+        const y = persons[r.child] || {};
+        if (viaAdoption && viaAdoption.adoptedOn && hasDate(viaAdoption.adoptedOn) && hasDate(y.birth) && compareDate(y.birth, viaAdoption.adoptedOn) < 0) return;
+        const k = died(r.child);
+        if (k === "before") descend(r.child, viaAdoption); else put(r.child, "substitute");
+      });
+    };
+    fam.children.forEach((c) => {
+      const k = died(c.pid);
+      if (k !== "before") put(c.pid, "child");
+      else descend(c.pid, c.kind === "adoptive" ? c : null);
+    });
+    Object.keys(caps).forEach((k) => caps[k].sort((a, b) => CAP_PRIORITY.indexOf(a) - CAP_PRIORITY.indexOf(b)));
+    return caps;
+  }
+  // 台帳そのものの矛盾（手続に関係なく）。persons[pid] = { name, birth, death }
+  function checkRelations(rel, persons) {
+    const msgs = [];
+    const nm = (pid) => (persons[pid] && persons[pid].name) || "（氏名未入力）";
+    // 循環（自分の先祖が自分の子孫になる）
+    const kids = {};
+    rel.parentChild.forEach((r) => { (kids[r.parent] = kids[r.parent] || []).push(r.child); });
+    const state = {};
+    let cyc = null;
+    const dfs = (pid, path) => {
+      if (cyc) return;
+      state[pid] = 1;
+      (kids[pid] || []).forEach((c) => {
+        if (state[c] === 1) { cyc = path.concat([pid, c]); return; }
+        if (!state[c]) dfs(c, path.concat([pid]));
+      });
+      state[pid] = 2;
+    };
+    Object.keys(kids).forEach((pid) => { if (!state[pid]) dfs(pid, []); });
+    if (cyc) msgs.push({ level: "error", text: "親子の関係が、ぐるぐる回っています（" + cyc.map(nm).join(" → ") + "）。台帳の親子を見直してください。" });
+    // 実の親が3人以上
+    const nat = {};
+    rel.parentChild.forEach((r) => { if (r.kind === "natural") (nat[r.child] = nat[r.child] || []).push(r.parent); });
+    Object.keys(nat).forEach((c) => { if (nat[c].length > 2) msgs.push({ level: "error", text: nm(c) + "さんの実の親が、" + nat[c].length + "人登録されています（実の親は、2人までです）。" }); });
+    // 親が、子より後に生まれている
+    rel.parentChild.forEach((r) => {
+      const a = persons[r.parent] || {}, b = persons[r.child] || {};
+      if (hasDate(a.birth) && hasDate(b.birth) && compareDate(a.birth, b.birth) > 0) msgs.push({ level: "warn", text: nm(r.parent) + "さんが、子の" + nm(r.child) + "さんより後に生まれたことになっています。" });
+    });
+    // 縁組
+    rel.parentChild.filter((r) => r.kind === "adoptive").forEach((r) => {
+      const grandchildren = rel.parentChild.filter((x) => x.parent === r.child);
+      if (!r.adoptedOn || !hasDate(r.adoptedOn)) {
+        if (grandchildren.length) msgs.push({ level: "info", text: nm(r.parent) + "さんの養子の" + nm(r.child) + "さんに子がいます。縁組の年月日が未入力なので、縁組前に生まれた子がいないか確認できません（縁組前に生まれた子は、養親の相続で代襲相続人になれません）。" });
+        return;
+      }
+      grandchildren.forEach((x) => {
+        const y = persons[x.child] || {};
+        if (hasDate(y.birth) && compareDate(y.birth, r.adoptedOn) < 0) msgs.push({ level: "warn", text: nm(x.child) + "さんは、" + nm(r.child) + "さんが" + nm(r.parent) + "さんの養子になる前（" + r.adoptedOn + "より前）に生まれています。" + nm(r.child) + "さんが先に亡くなっている場合、" + nm(x.child) + "さんは、" + nm(r.parent) + "さんの代襲相続人になれません（民法887条2項ただし書）。" });
+      });
+    });
+    return msgs;
+  }
+  // ある手続の入力（data）と、台帳の食い違い。
+  //   msgs[] = { level, text, fix?: { type: "add_child"|"add_parent"|"add_spouse"|"add_sibling"|"add_capacity", pid, capacity? } }
+  function checkCase(data, label, rel, persons) {
+    const msgs = [];
+    const dec = (data && data.deceased) || {};
+    if (!dec.pid) return msgs;
+    const nm = (pid) => (persons[pid] && persons[pid].name) || "（氏名未入力）";
+    const fam = deriveFamily(rel, dec.pid);
+    const es = entriesOf(data);
+    const allPids = es.map((e) => e.p.pid);
+    const hasKids = (pid) => rel.parentChild.some((r) => r.parent === pid);
+    const kindOf = (pid) => { const p = persons[pid]; return p && p.death ? deathKindOf(p, dec.death || "") : "alive"; };
+    // 手続に入っていない親族
+    fam.children.forEach((c) => {
+      if (allPids.indexOf(c.pid) >= 0) return;
+      if (kindOf(c.pid) === "before" && !hasKids(c.pid)) return;      // 先に亡くなり、子もいない人は、入れなくてよい
+      msgs.push({ level: "warn", text: "「" + label + "」の手続: 台帳では、" + nm(c.pid) + "さんは被相続人の" + (c.kind === "adoptive" ? "養子" : "子") + "ですが、この手続に入っていません。", fix: { type: "add_child", pid: c.pid, adopted: c.kind === "adoptive" } });
+    });
+    fam.parents.forEach((pp) => {
+      if (allPids.indexOf(pp.pid) >= 0 || kindOf(pp.pid) === "before") return;
+      if (es.some((e) => e.capacity === "child" || e.capacity === "substitute")) return;   // 子がいれば、親は相続人にならない
+      msgs.push({ level: "warn", text: "「" + label + "」の手続: 台帳では、" + nm(pp.pid) + "さんは被相続人の" + (pp.kind === "adoptive" ? "養親" : "親") + "ですが、この手続に入っていません。", fix: { type: "add_parent", pid: pp.pid } });
+    });
+    fam.spouses.forEach((pid) => {
+      if (allPids.indexOf(pid) >= 0 || kindOf(pid) === "before") return;
+      msgs.push({ level: "warn", text: "「" + label + "」の手続: 台帳では、" + nm(pid) + "さんは被相続人の配偶者ですが、この手続に入っていません。", fix: { type: "add_spouse", pid } });
+    });
+    if ((data.siblings || []).length > 0) {
+      fam.siblings.forEach((s) => {
+        if (allPids.indexOf(s.pid) >= 0 || (kindOf(s.pid) === "before" && !hasKids(s.pid))) return;
+        msgs.push({ level: "warn", text: "「" + label + "」の手続: 台帳では、" + nm(s.pid) + "さんは被相続人の兄弟姉妹ですが、この手続に入っていません。", fix: { type: "add_sibling", pid: s.pid } });
+      });
+    }
+    // 資格の不足（二重資格になるはずの人が、1つの欄にしか入っていない）
+    const caps = graphCapacities(rel, persons, dec.pid, dec.death || "");
+    Object.keys(caps).forEach((pid) => {
+      if (caps[pid].length < 2) return;
+      const have = es.filter((e) => e.p.pid === pid && e.capacity !== "after_heir").map((e) => e.capacity);
+      if (!have.length) return;
+      const lack = caps[pid].filter((c) => have.indexOf(c) < 0);
+      if (!lack.length) return;
+      msgs.push({ level: "info", text: "「" + label + "」の手続: 台帳では、" + nm(pid) + "さんは、" + caps[pid].map((c) => CAP_NAMES[c]).join("と") + "の二重資格になりますが、この手続には、" + have.map((c) => CAP_NAMES[c]).join("と") + "の資格でしか入っていません。", fix: { type: "add_capacity", pid, capacity: lack[0] } });
+    });
+    // 縁組前に生まれた子が、養子の代襲相続人として入っている
+    es.forEach((e) => {
+      if (e.capacity !== "substitute" || !e.parent || !e.parent.pid) return;
+      const link = rel.parentChild.find((r) => r.parent === dec.pid && r.child === e.parent.pid && r.kind === "adoptive");
+      const adoptedOn = link ? link.adoptedOn : "";
+      if (adoptedOn && hasDate(adoptedOn) && hasDate(e.p.birth) && compareDate(e.p.birth, adoptedOn) < 0) {
+        msgs.push({ level: "error", text: "「" + label + "」の手続: " + (e.p.name || "（氏名未入力）") + "さんは、養子の" + (e.parent.name || "") + "さんの縁組（" + adoptedOn + "）より前に生まれています。養親の相続では、代襲相続人になれません（民法887条2項ただし書）。この手続から外してください。" });
+      }
+    });
+    return msgs;
+  }
+
+  // ============================================================
+  // 日付（西暦の Date ↔ 和暦）と、期限の計算
+  // ============================================================
+  // [元号, 開始の年, 月(0始まり), 日, 西暦との差]
+  const ERA_STARTS = [["令和", 2019, 4, 1, 2018], ["平成", 1989, 0, 8, 1988], ["昭和", 1926, 11, 25, 1925], ["大正", 1912, 6, 30, 1911], ["明治", 1868, 9, 23, 1867]];
+  // Date → 「令和8年11月7日」（1年は「元」）。読めなければ ""
+  const isDate = (d) => Object.prototype.toString.call(d) === "[object Date]" && !isNaN(d.getTime());   // 別の窓（iframe など）で作った Date も受け付ける
+  function formatWareki(d) {
+    if (!isDate(d)) return "";
+    for (const [name, y, m, day, base] of ERA_STARTS) {
+      if (d >= new Date(y, m, day)) {
+        const ey = d.getFullYear() - base;
+        return name + (ey === 1 ? "元" : ey) + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日";
+      }
+    }
+    return "";
+  }
+  // 起算日から n年以内の最終日の目安: 起算日の n年後の応当日の前日（起算日を含めて数える。安全側）。
+  // 応当日がない（2月29日）ときは、その月の末日を応当日とする
+  function deadlineAfterYears(d, n) {
+    const y = d.getFullYear() + n;
+    const lastDay = new Date(y, d.getMonth() + 1, 0).getDate();
+    return new Date(y, d.getMonth(), Math.min(d.getDate(), lastDay) - 1);
+  }
+  // 18歳の誕生日（成年に達する日。年齢計算に関する法律により、誕生日の前日の終了とともに満年齢になるので、誕生日の0時から成年）
+  function eighteenthBirthday(birth) {
+    if (!isDate(birth)) return null;
+    return new Date(birth.getFullYear() + 18, birth.getMonth(), birth.getDate());
+  }
+
   root.Ledger = {
     shareParser: null,
     parseJa, dateKey, compareDate, hasDate, newPid, newEntryId, walkPersons, ensurePids,
     normalizeLedger, emptyLedger, acquirerUnits, isSuccessorIn, parseShare, ownShare, reduce, fracText, sameFrac,
-    buildView, addressAt, latestAddress, replacePid, mergeLedgerPeople, REAL_ESTATE
+    buildView, addressAt, latestAddress, replacePid, mergeLedgerPeople, REAL_ESTATE,
+    entriesOf, dualGroups, dualCandidates, defaultShow, applyDualDisplay, dedupeByPid, deathKindOf, CAP_NAMES, capsOf, plainRole,
+    normRelations, importRelations, deriveFamily, graphCapacities, checkRelations, checkCase,
+    formatWareki, deadlineAfterYears, eighteenthBirthday
   };
 })(typeof window !== "undefined" ? window : globalThis);

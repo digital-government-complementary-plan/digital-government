@@ -516,6 +516,18 @@
       // illegitimateMothers: 非嫡出子の母の一覧。母が異なる子を図でまとめ分ける
       // ために複数持てる（各子の motherId がどの母の子かを指す）。
       // illegitimateMotherName は旧形式（母が1人だけ）の保存ファイル用。
+      // 二重資格（同じ人が、1つの手続の中に、複数の資格で入っている）の扱い。手続ごと。計算・表示は js/ledger.js
+      //   policy.spouseSibling: spouseOnly=配偶者としてだけ（登記実務の取扱い。既定）／both=配偶者と兄弟姉妹の両方の資格で合算（学説）
+      //   ichiranzu.mode: duplicate=資格ごとに重複して書き「同一人物」と付記（既定）／single=1つの枠に書く（show[pid] に、載せる資格）
+      function normalizeDual(raw) {
+        const r = raw && typeof raw === "object" ? raw : {};
+        const pol = r.policy && typeof r.policy === "object" ? r.policy : {};
+        const ich = r.ichiranzu && typeof r.ichiranzu === "object" ? r.ichiranzu : {};
+        const show = {};
+        if (ich.show && typeof ich.show === "object") Object.keys(ich.show).forEach((k) => { if (Array.isArray(ich.show[k])) show[k] = ich.show[k].filter((c) => typeof c === "string"); });
+        return { policy: { spouseSibling: pol.spouseSibling === "both" ? "both" : "spouseOnly" }, ichiranzu: { mode: ich.mode === "single" ? "single" : "duplicate", show } };
+      }
+      const dualCapacity = ref(normalizeDual(null));
       const extraRelations = ref({
         illegitimateMotherName: "",
         fatherOtherPartnerName: "",
@@ -545,6 +557,9 @@
         // 法定相続情報一覧図の申出人・代理人（creator）とは別の人でありうるため、独立して持つ。
         agent: { enabled: false, name: "", address: "", pick: "" },
         delegationDate: "令和〇年〇月〇日",   // 登記申請用の委任状の日付
+        knownOn: "令和〇年〇月〇日",          // 相続の開始（所有権の取得）を知った日。未入力なら、被相続人の死亡日（相続登記の申請期限の計算）
+        divisionOn: "令和〇年〇月〇日",       // 遺産分割が成立した日（成立後3年以内の申請期限の計算）
+        checklist: {},                          // 相続登記の書類チェックリストの済み印 { キー: true }
         properties: []
       });
 
@@ -559,6 +574,7 @@
         ichiranzu: true, moshidesho: true, ininjo: false,
         setsumeizu: true, kyogisho: false, toki: false,
         toukiIninjo: false,         // 登記申請書の下にぶら下がる委任状（代理人に依頼する場合）
+        haigusha: false,            // 配偶者居住権設定の登記申請書（オプション。相続登記とは別の書類）
         jusho: false,               // 登記申請書の下にぶら下がる、共有者である相続人の住所変更（更正）登記申請書
         setsumeizuCopies: 1,        // 相続関係説明図を、1パターンにつき何通印刷するか
         kyogishoCopies: 1           // 遺産分割協議書を、何通印刷するか
@@ -572,7 +588,8 @@
       const agreement = ref({
         date: "令和〇年〇月〇日",
         otherAssets: "",
-        futureHeirId: ""
+        futureHeirId: "",
+        isDraft: false      // 家庭裁判所に出す「案」として表示する（特別代理人選任の申立て用。実印の欄を空にし、「（案）」と付ける）
       });
 
       // ------------------------------------------------------------
@@ -712,18 +729,74 @@
           ]
         },
         legal_ward: {
-          title: "相続人が成年被後見人などの場合",
+          title: "相続人が成年被後見人の場合",
           items: [
             "成年被後見人に代わって、<strong>成年後見人</strong>が申請・協議をします。",
-            "成年後見人と成年被後見人がともに相続人となる遺産分割協議では、特別代理人（成年後見監督人がいる場合はその人）が必要です。",
+            "成年後見人と成年被後見人がともに相続人となる遺産分割協議では、<strong>特別代理人</strong>が必要です。成年後見監督人がいるときは、その人が本人を代表するので、特別代理人は要りません（「法定代理人の資格」を「後見監督人」にします）。",
             "後見登記の登記事項証明書などを、代理権限を証する書面として添付します。",
-            "被保佐人・被補助人の場合は、保佐人・補助人の同意が必要になることがあります（本ツールでは自動記載しません）。"
+            "被保佐人・被補助人の場合は、下の「被保佐人・被補助人の場合」を見てください。"
+          ]
+        },
+        basic_order: {
+          title: "相続人になる人と、順位（基本）",
+          items: [
+            "<strong>配偶者</strong>は、いつも相続人になります（順位はありません）。",
+            "そのほかの相続人には<strong>順位</strong>があります。<strong>第1順位：子</strong>（子が先に亡くなっていれば、その子＝孫など）／<strong>第2順位：直系尊属</strong>（父母。父母がいなければ祖父母。親等の近い人）／<strong>第3順位：兄弟姉妹</strong>（先に亡くなっていれば、その子＝甥・姪まで）。",
+            "上の順位の人が1人でもいれば、下の順位の人は相続人になりません（子がいれば、親・兄弟姉妹は相続人ではありません）。",
+            "法定相続分：配偶者と子＝配偶者1/2・子1/2／配偶者と親＝配偶者2/3・親1/3／配偶者と兄弟姉妹＝配偶者3/4・兄弟姉妹1/4／配偶者だけ、または子だけ＝全部。同じ順位の人が複数いれば、等分します（父母の一方だけが同じ兄弟姉妹は、父母の双方が同じ兄弟姉妹の2分の1）。"
+          ]
+        },
+        basic_spouse: {
+          title: "配偶者について（離婚・内縁・先に亡くなったとき）",
+          items: [
+            "相続人になる配偶者は、<strong>法律上の婚姻をしている人</strong>だけです。婚姻届を出していない内縁の配偶者は、相続人になりません。",
+            "<strong>離婚が成立していれば、元配偶者は相続人ではありません</strong>（被相続人が亡くなった時に、離婚が成立しているかで決まります）。離婚の協議中・別居中でも、離婚が成立する前なら、相続人です。",
+            "配偶者が、被相続人より<strong>先に亡くなっていた</strong>ときは、相続人ではありません（配偶者の欄に入力しないか、「亡くなっている」で「被相続人より前」を選びます）。被相続人より<strong>後に亡くなった</strong>ときは、いったんは相続人で、その人の相続人が引き継ぎます（数次相続）。",
+            "配偶者がいないときは、「削除」で、配偶者の欄を空にします。"
+          ]
+        },
+        basic_child: {
+          title: "子について（養子・認知・胎児・前の婚姻の子）",
+          items: [
+            "<strong>実子（婚姻中に生まれた子も、婚姻外の子も）と養子</strong>は、どちらも第1順位の相続人です。",
+            "婚姻外の子（非嫡出子）が父の相続人になるのは、父に<strong>認知</strong>されている場合です（母との関係は、出産で当然に生じます）。相続分は、嫡出子と同じです（平成25年9月5日以後に始まった相続）。",
+            "<strong>胎児</strong>は、相続については、すでに生まれたものとみなされます（無事に生まれたとき）。",
+            "前の婚姻の子も、被相続人の子であれば相続人です。<strong>配偶者の連れ子は、養子縁組をしていなければ、相続人ではありません</strong>。",
+            "<strong>普通養子</strong>は、実の親の相続人にもなります。<strong>特別養子</strong>は、実の親との親族関係が終わるので、実の親の相続人にはなりません。"
+          ]
+        },
+        basic_substitute: {
+          title: "代襲相続（子や兄弟姉妹が先に亡くなっているとき）",
+          items: [
+            "子や兄弟姉妹が、被相続人より<strong>先に（または同時に）亡くなっている</strong>ときは、その人の子が代わりに相続します（代襲相続）。",
+            "子の系統は、孫・ひ孫と<strong>何代でも</strong>代襲します。兄弟姉妹の系統は、<strong>甥・姪まで</strong>で、その子（再代襲）はありません。",
+            "<strong>相続放棄</strong>をした人の子は、代襲しません。<strong>相続欠格・廃除</strong>になった人の子は、代襲します。",
+            "養子の、<strong>縁組より前に生まれた子</strong>は、養親の相続で、代襲相続人になれません（民法887条2項ただし書）。",
+            "被相続人より<strong>後に亡くなった</strong>人は、代襲ではなく、その人の相続人が相続します（数次相続）。"
+          ]
+        },
+        basic_renounce: {
+          title: "相続放棄・相続欠格・廃除",
+          items: [
+            "<strong>相続放棄</strong>をした人は、初めから相続人でなかったことになり、次の順位の人が相続人になることがあります。ただし、法定相続情報一覧図には、相続放棄をした人も書きます（法務局の案内）。",
+            "<strong>相続欠格</strong>（被相続人を故意に死亡させた場合など）の人は、当然に相続権を失います。<strong>廃除</strong>（家庭裁判所が相続権を奪う）された人は、相続権がなく、法定相続情報一覧図には書きません。",
+            "相続放棄は、相続の開始を知った日から<strong>3か月以内</strong>に、家庭裁判所に申し立てます。"
+          ]
+        },
+        legal_curatee: {
+          title: "相続人が被保佐人・被補助人の場合",
+          items: [
+            "被保佐人は、遺産分割や相続の承認・放棄をするときに、<strong>保佐人の同意</strong>が必要です（民法13条1項6号）。本人が署名押印し、保佐人が同意します。",
+            "被補助人は、家庭裁判所が補助人に同意権を与える審判をした行為についてだけ、補助人の同意が必要です。遺産分割が対象に入っているかは、審判の内容で確認します。",
+            "保佐人・補助人が代理権をもつ審判があるときは、代理して協議することもできます。",
+            "保佐人・補助人も相続人のときは、利益が対立するので、<strong>臨時保佐人・臨時補助人</strong>の選任が必要です（保佐監督人・補助監督人がいるときは、その人が代表します）。",
+            "遺産分割協議書には、同意者の署名押印欄を付けます。登記申請書には、自動で記載しません。登記所で、必要な書類を確認してください。"
           ]
         },
         legal_rep_kyogisho: {
           title: "法定代理人の署名押印（遺産分割協議書）",
           items: [
-            "未成年者・成年被後見人に代わって、法定代理人が署名押印します。",
+            "未成年者・成年被後見人に代わって、法定代理人が署名押印します（被保佐人・被補助人は、本人が署名押印し、同意者が署名押印します）。",
             "親権者（成年後見人）と本人がともに相続人の協議では、親権者（成年後見人）は代理できません。家庭裁判所が選任した特別代理人が署名押印し、選任審判書の謄本と特別代理人の印鑑証明書も添付します。"
           ]
         }
@@ -840,7 +913,8 @@
         { name: "提出先（登記所）", general: "office_general", keys: ["office_general", "office_split", "office_multi"] },
         { name: "添付書類", general: "att_general", keys: ["att_general", "att_genin", "att_jusho", "att_kokuseki", "att_dairi", "att_moshide"] },
         { name: "登録免許税・評価額", general: "tax_general", keys: ["tax_general", "tax_exempt", "assessed_value", "att_hyoka"] },
-        { name: "未成年者・成年被後見人", general: "legal_general", keys: ["legal_general", "legal_minor", "legal_ward", "legal_rep_kyogisho"] },
+        { name: "相続人の基本（誰が相続人になるか）", general: "basic_order", keys: ["basic_order", "basic_spouse", "basic_child", "basic_substitute", "basic_renounce"] },
+        { name: "未成年者・成年被後見人・被保佐人など", general: "legal_general", keys: ["legal_general", "legal_minor", "legal_ward", "legal_curatee", "legal_rep_kyogisho"] },
         { name: "住所・本籍の記載", keys: ["addr", "hoseki"] }
       ];
       const tipGenreIndex = ref(0);
@@ -861,6 +935,12 @@
       });
       function selectTipGenre(i) { tipGenreIndex.value = i; tipKeySelected.value = ""; }
       function selectTip(key) { tipKeySelected.value = key; }
+      // 「？」の印を押したとき、注意書きの一覧を、その項目で開く
+      function openTipKey(key) {
+        const gi = tipGenres.value.findIndex((g) => g.tips.some((t) => t.key === key));
+        tipsOpen.value = true; tipGenreIndex.value = gi >= 0 ? gi : 0; tipKeySelected.value = key;
+        closeTip();
+      }
       const tip = ref({ visible: false, key: "", top: 0, left: 0 });
       const tipDef = computed(() => TIPS[tip.value.key] || null);
       let tipShowTimer = null, tipHideTimer = null, tipTarget = null;
@@ -990,13 +1070,9 @@
         });
         // 個体ID（pid）: 手続をまたいで「同じ人」と分かるための印。ない人（古い保存ファイル・デモ）に振る。
         // 1つの手続の中で重なっていたら、後の人に振り直す。
+        // 同じ pid が1つの手続に複数あるのは、同じ人が複数の資格で入っている（二重資格）ので、振り直さない。
         if (deceased.value && !deceased.value.pid) deceased.value.pid = Ledger.newPid();
-        const seenPid = {};
-        if (deceased.value) seenPid[deceased.value.pid] = true;
-        forEachPerson((p) => {
-          if (!p.pid || seenPid[p.pid]) p.pid = Ledger.newPid();
-          seenPid[p.pid] = true;
-        });
+        forEachPerson((p) => { if (!p.pid) p.pid = Ledger.newPid(); });
         normalizeMothers();
       }
 
@@ -1152,6 +1228,82 @@
         syncAgentMode();
       }, { flush: "sync" });
 
+      // ---- 申出人・作成者が、亡くなった・削除されたとき ----
+      // 申出人（作成者）が、亡くなっている人になったり、削除されたりしたときは、ほかの相続人に引き継ぐ（相続人がいなければ、選び直しを知らせる）。
+      // 本人が、チェックを外したときは、自分で選び直す途中なので、何もしない。データの読み込み・デモの読み込みの間は、何もしない。
+      let handoffSuspend = 0;
+      function flatPersons() {
+        const out = [];
+        const walk = (arr) => (arr || []).forEach((q) => { out.push(q); walk(q && q.substitutes); });
+        out.push(spouse.value); walk(children.value); walk(siblings.value); walk(parents.value);
+        return out;
+      }
+      function handoffCandidates() { return listHeirs().filter((q) => !q.death && (q.name || "").trim()); }
+      // 引き継ぎのお知らせは、同じ操作で、申出人と作成者が一緒に変わったときに、1つにまとめて出す
+      let handoffBuf = [];
+      function flushHandoff() {
+        const buf = handoffBuf; handoffBuf = [];
+        if (!buf.length) return;
+        const labels = buf.map((b) => b.label);
+        const changed = buf.some((b) => b.next), missing = buf.some((b) => !b.next);
+        const title = labels.join("・") + (changed && missing ? "のお知らせ" : changed ? "を変更しました" : "を選んでください");
+        const lines = [];
+        buf.forEach((b) => {
+          if (b.next) lines.push(b.label + "の" + b.lostName + "さんが" + b.why + "ため、" + b.next.name + "さんに変更しました。");
+          else lines.push(b.label + "の" + b.lostName + "さんが" + b.why + "ため、" + b.label + "がいなくなりました。相続人を追加して、" + b.label + "を選んでください。" + (b.label === "作成者" ? "（作成者は、代理人に頼むこともできます。）" : ""));
+        });
+        if (changed) lines.push("別の人にするときは、「相続人」の「" + labels.join("」「") + "」のチェックを、入れ直してください。");
+        notice.value = { open: true, title, lines };
+      }
+      function handoffRole(kind, lost, why) {
+        const label = kind === "applicant" ? "申出人" : "作成者";
+        const cands = handoffCandidates().filter((q) => q !== lost);
+        let next = null;
+        if (kind === "creator" && applicantPerson.value && cands.includes(applicantPerson.value)) next = applicantPerson.value;   // 作成者は、申出人を優先
+        if (!next) next = cands[0] || null;
+        if (next) {
+          if (kind === "applicant") next.isApplicant = true;
+          else { clearAllCreatorFlags(); next.isCreator = true; syncAgentMode(); }
+        }
+        handoffBuf.push({ label, next, why, lostName: (lost && lost.name) || "（氏名未入力）" });
+        Promise.resolve().then(flushHandoff);
+      }
+      watch(applicantFlagged, (now, old) => {
+        if (handoffSuspend || !old || old.length !== 1 || now.length !== 0) return;
+        const q = old[0], there = flatPersons().includes(q);
+        if (there && !q.death) return;                           // 本人がチェックを外した
+        handoffRole("applicant", q, there ? "亡くなっている" : "削除された");
+      }, { flush: "sync" });
+      watch(() => { const q = applicantPerson.value; return q ? !!q.death : false; }, (dead) => {
+        if (dead && !handoffSuspend && applicantPerson.value) applicantPerson.value.isApplicant = false;   // 上の監視が、引き継ぐ
+      }, { flush: "sync" });
+      watch(creatorPerson, (p, old) => {
+        if (handoffSuspend || p || !old) return;
+        const there = flatPersons().includes(old);
+        if (there && !old.death) return;                         // 本人がチェックを外した（代理人にする）
+        handoffRole("creator", old, there ? "亡くなっている" : "削除された");
+      }, { flush: "sync" });
+      watch(() => { const q = creatorPerson.value; return q ? !!q.death : false; }, (dead) => {
+        if (dead && !handoffSuspend && creatorPerson.value) creatorPerson.value.isCreator = false;
+      }, { flush: "sync" });
+      // 申出人・作成者が決まっていないまま、法定相続情報一覧図・申出書を開くときは、相続人から自動で選ぶ（強制的に選ばせる）
+      function ensureRolesForPreview(type) {
+        if (type !== "ichiranzu" && type !== "moshidesho") return;
+        const lines = [];
+        const cands = handoffCandidates();
+        if (!applicantPerson.value && cands.length > 0) {
+          const pick = (spouseIsHeir.value && cands.includes(spouse.value)) ? spouse.value : cands[0];
+          pick.isApplicant = true;
+          lines.push("申出人が選ばれていなかったので、" + pick.name + "さんにしました。");
+        }
+        const agentBlank = !creator.value.agentName || creator.value.agentName.indexOf("〇") >= 0;
+        if (type === "ichiranzu" && !creatorPerson.value && agentBlank && applicantPerson.value) {
+          clearAllCreatorFlags(); applicantPerson.value.isCreator = true; syncAgentMode();
+          lines.push("作成者が決まっていなかったので、申出人の" + applicantPerson.value.name + "さんにしました（代理人に頼むときは、「作成者」で代理人を選びます）。");
+        }
+        if (lines.length) notice.value = { open: true, title: "申出人・作成者を選びました", lines: lines.concat(["違う人にするときは、「相続人」の「申出人」「作成者」のチェックを入れ直してください。"]) };
+      }
+
       function toggleChild(id) {
         const idx = expandedChildren.value.indexOf(id);
         if (idx === -1) expandedChildren.value.push(id);
@@ -1205,6 +1357,10 @@
       }
 
       function loadSample(index) {
+        handoffSuspend++;
+        try { loadSampleInner(index); } finally { handoffSuspend--; }
+      }
+      function loadSampleInner(index) {
         demoMode.value = true;
         const sample = SampleData.get(index);
         if (!sample) return;
@@ -1237,23 +1393,82 @@
       }
 
       // ---- 子 ----
+      // 相続人を追加したとき、氏名・生年月日・住所・続柄を、デモの値で自動で入れる（そのまま試せる。実際の値に書き換えて使う）
+      const DEMO_CHILD = [["一郎", "（長男）"], ["優子", "（長女）"], ["二郎", "（二男）"], ["花子", "（二女）"], ["三郎", "（三男）"], ["美咲", "（三女）"], ["四郎", "（四男）"], ["彩", "（四女）"]];
+      const DEMO_SIBLING = [["健一", "（兄）"], ["和子", "（姉）"], ["健二", "（弟）"], ["幸子", "（妹）"]];
+      const DEMO_PARENT = [["正雄", "（父）"], ["春子", "（母）"]];
+      const DEMO_SUB = [["拓也", "（孫）"], ["彩花", "（孫）"], ["大輝", "（孫）"], ["結衣", "（孫）"], ["翔", "（孫）"], ["美優", "（孫）"]];
+      function demoSurname() {
+        const n = (deceased.value.name || "").trim();
+        if (!n || n.indexOf("〇") >= 0) return "法務";
+        const sp = n.split(/[\s　]/);
+        return sp.length > 1 ? sp[0] : n.slice(0, 2);
+      }
+      function demoUsedNames() {
+        const used = new Set();
+        const add = (q) => { if (q && q.name) used.add(q.name); (q && q.substitutes || []).forEach(add); };
+        add(deceased.value); add(spouse.value); children.value.forEach(add); siblings.value.forEach(add); parents.value.forEach(add);
+        return used;
+      }
+      function demoAddress() {
+        const a = (deceased.value.lastAddr || "").trim();
+        return a && a.indexOf("〇") < 0 ? a : "東京都世田谷区上北沢三丁目5番12号";
+      }
+      function demoBirth(showaYear, n) {
+        const y = showaYear + n;
+        const mon = ((n * 5) % 12) + 1, day = ((n * 7) % 27) + 1;
+        return (y <= 64 ? "昭和" + y : "平成" + (y - 63)) + "年" + mon + "月" + day + "日";
+      }
+      // list の中から、まだ使っていない名前を選ぶ（使い切ったら、番号をつける）
+      function demoPick(list, used) {
+        const sur = demoSurname();
+        const hit = list.find(([g]) => !used.has(sur + g));
+        if (hit) return { name: sur + hit[0], role: hit[1] };
+        const last = list[list.length - 1];
+        return { name: sur + last[0] + (used.size + 1), role: last[1] };
+      }
+      function demoFill(person, list, n, showaBase, step) {
+        const pk = demoPick(list, demoUsedNames());
+        person.name = pk.name; person.role = pk.role;
+        person.birth = demoBirth(showaBase, n * (step || 3));
+        person.addr = demoAddress();
+      }
       function addChild() {
-        children.value.push({
+        const c = {
           id: idCounter++, pid: Ledger.newPid(), role: "（子）", name: "", birth: "", death: "", addr: "",
           isApplicant: false, isCreator: false, isAdopted: false, isIllegitimate: false,
           substitutes: []
-        });
+        };
+        demoFill(c, DEMO_CHILD, children.value.length, 50, 3);
+        children.value.push(c);
       }
       function removeChild(i) { children.value.splice(i, 1); }
+      // 配偶者を削除する（配偶者がいない場合。子だけが相続人のときなど）。入力欄は、空の状態に戻る
+      function removeSpouse() {
+        spouse.value = { id: "spouse", pid: Ledger.newPid(), role: "", name: "", birth: "", addr: "", death: "", deathTiming: "auto", isApplicant: false, isCreator: false, substitutes: [] };
+        delete registration.value.applicants["spouse"];
+        expandedSpouse.value = false;
+      }
+      // 本籍の入力の注意: 本籍は、戸籍に書かれた表記（「番地」）で入力する。住居表示の「番○号」と違うことが多い
+      const hosekiAlerts = computed(() => {
+        const h = (deceased.value.lastHoseki || "").trim(), a = (deceased.value.lastAddr || "").trim();
+        const out = [];
+        if (!h || h.indexOf("〇") >= 0) return out;
+        if (a && h === a) out.push("本籍が、最後の住所と同じ表記になっています。本籍は、戸籍に書かれたとおり（多くは「○番地」。住居表示の「○番○号」と違うことが多い）に入力してください。");
+        else if (/\d+番\d+号|[０-９]+番[０-９]+号|[一二三四五六七八九十]+番[一二三四五六七八九十]+号/.test(h)) out.push("本籍に「○番○号」の形が入っています。住居表示（住所）の書き方になっていないか、戸籍の記載と見比べてください（本籍は、戸籍に書かれた「番地」などの表記です）。");
+        return out;
+      });
 
       // ---- 代襲者(子の系統・再帰対応) ----
       function addSubstituteTo(parentObj) {
         parentObj.death = parentObj.death || "令和〇年〇月〇日";
         if (!parentObj.substitutes) parentObj.substitutes = [];
-        parentObj.substitutes.push({
+        const sb = {
           id: idCounter++, pid: Ledger.newPid(), role: "（代襲者）", name: "", birth: "", death: "", addr: "",
           isApplicant: false, isCreator: false, substitutes: []
-        });
+        };
+        demoFill(sb, DEMO_SUB, parentObj.substitutes.length, 60, 2);
+        parentObj.substitutes.push(sb);
       }
       // 代襲者を削除しても、「死亡」状態は保つ（外すには、人物カードの「死亡」のチェックを外す）
       function removeSubstituteFrom(parentObj, index) {
@@ -1262,21 +1477,26 @@
 
       // ---- 兄弟姉妹 ----
       function addSibling() {
-        siblings.value.push({
+        const s = {
           id: idCounter++, pid: Ledger.newPid(), role: "（兄弟姉妹）", name: "", birth: "", addr: "",
           isApplicant: false, isCreator: false, isHalfBlood: false, halfBloodParent: "father",
           substitutes: []
-        });
+        };
+        demoFill(s, DEMO_SIBLING, siblings.value.length, 20, 2);
+        siblings.value.push(s);
       }
       function removeSibling(i) { siblings.value.splice(i, 1); }
 
       function addSiblingSubstitute(sibling) {
         sibling.death = sibling.death || "令和〇年〇月〇日";
         if (!sibling.substitutes) sibling.substitutes = [];
-        sibling.substitutes.push({
+        const sb = {
           id: idCounter++, pid: Ledger.newPid(), role: "（代襲者・甥姪）", name: "", birth: "", addr: "",
           isApplicant: false, isCreator: false
-        });
+        };
+        demoFill(sb, DEMO_SUB, sibling.substitutes.length, 55, 2);
+        sb.role = "（代襲者・甥姪）";
+        sibling.substitutes.push(sb);
       }
       function removeSiblingSubstitute(sibling, index) {
         sibling.substitutes.splice(index, 1);
@@ -1284,10 +1504,12 @@
 
       // ---- 親 ----
       function addParent() {
-        parents.value.push({
+        const p = {
           id: idCounter++, pid: Ledger.newPid(), role: "（親）", name: "", birth: "", death: "", addr: "",
           isApplicant: false, isCreator: false
-        });
+        };
+        demoFill(p, DEMO_PARENT, parents.value.length, 10, 1);
+        parents.value.push(p);
       }
       function removeParent(i) { parents.value.splice(i, 1); }
 
@@ -1344,7 +1566,7 @@
       function unitHeirs(p) {
         return (p.substitutes || []).reduce((acc, s) => acc.concat(lineUnits(s)), []);
       }
-      function estateUnits() {
+      function estateUnitsRaw() {
         const out = [];
         if (spouseIsHeir.value) out.push(spouse.value);
         if (effectiveChildCount.value > 0) children.value.forEach((c) => lineUnits(c).forEach((u) => out.push(u)));
@@ -1352,6 +1574,8 @@
         else siblings.value.forEach((s) => lineUnits(s).forEach((u) => out.push(u)));
         return out;
       }
+      // 同じ人（個体IDが同じ）が複数の資格で入っているときは、先の1人だけを取得者にする（二重資格。相続分は、資格ごとの分を合わせて、その1人に付く）
+      function estateUnits() { return Ledger.dedupeByPid(estateUnitsRaw()); }
       // 相続パターンで実際に取得する、生存している人（亡くなった人の分は、その相続人まで下りる）
       function finalLiving(units, pattern) {
         const out = [];
@@ -1499,7 +1723,7 @@
         if (effectiveChildCount.value > 0) children.value.forEach(addLeaf);
         else if (effectiveParentCount.value > 0) parents.value.forEach(addLeaf);
         else siblings.value.forEach(addLeaf);
-        return out;
+        return Ledger.dedupeByPid(out);
       }
       // 遺産分割協議書を選べるのは、どの相続パターンにも「相続しない」人がいる場合
       // （＝全員が相続人とならない場合）。全員が相続する場合は協議不要。
@@ -1532,7 +1756,9 @@
           const pars = parents.value.filter((p) => !p.death);
           if (pars.length) { rank = "parents"; lines = pars.map((p) => ({ p, w: 1 })); }
           else {
-            const sibs = siblings.value.filter(alive);
+            // 配偶者が、兄弟姉妹の欄にも入っているとき（二重資格）は、既定では配偶者としてだけ相続する（登記実務）
+            const spouseOnly = dualCapacity.value.policy.spouseSibling !== "both";
+            const sibs = siblings.value.filter(alive).filter((p) => !(hasSpouse && spouseOnly && p.pid && spouse.value.pid && p.pid === spouse.value.pid));
             if (sibs.length) { rank = "siblings"; lines = sibs.map((p) => ({ p, w: p.isHalfBlood ? 1 : 2 })); }
           }
         }
@@ -1550,6 +1776,17 @@
           if (!p.death) out[p.id] = share;
         };
         lines.forEach((l) => dist(l.p, fracMul(blood, { n: l.w, d: wSum })));
+        // 二重資格: 同じ人（個体ID）が複数の欄にいるときは、資格ごとの相続分を合わせて、先の欄の1人分にする
+        const firstId = {};
+        estateUnitsRaw().forEach((u) => { if (u.pid && firstId[u.pid] === undefined) firstId[u.pid] = u.id; });
+        const pidOfId = {};
+        forEachPerson((q) => { pidOfId[q.id] = q.pid; });
+        Object.keys(out).forEach((id) => {
+          const pid = pidOfId[id];
+          if (!pid || firstId[pid] === undefined || String(firstId[pid]) === String(id)) return;
+          out[firstId[pid]] = out[firstId[pid]] ? fracAdd(out[firstId[pid]], out[id]) : out[id];
+          delete out[id];
+        });
         return out;
       }
       // 取得者が相続人全員のとき、その組み合わせの持分を法定相続分で入力できる
@@ -1610,6 +1847,7 @@
           ichiranzu: 1, moshidesho: 1, ininjo: 1, kyogisho: 1,
           setsumeizu: Object.keys(sets).length,
           toki: applications.value.length, toukiIninjo: applications.value.length,
+          haigusha: haigushaApps.value.length,
           jusho: jushoApplications.value.length
         };
       });
@@ -1625,12 +1863,13 @@
           kyogisho: d.kyogisho,
           toki: d.toki,
           toukiIninjo: d.toki && registration.value.agent.enabled && d.toukiIninjo,
+          haigusha: d.haigusha,
           jusho: d.toki && d.jusho
         };
       });
       // 相続パターンを複数作れるか。相続関係説明図は、パターンごと（誰が相続するかの組み合わせごと）に
       // 1通作るため、相続関係説明図だけを作る場合でも、パターンを複数作れる。
-      const multiPattern = computed(() => docs.value.setsumeizu || docs.value.kyogisho || docs.value.toki);
+      const multiPattern = computed(() => docs.value.setsumeizu || docs.value.kyogisho || docs.value.toki || docs.value.haigusha);
       // 持分（取得割合）・相続財産・登記所を入力するのは、遺産分割協議書・登記申請書を作る場合だけ
       const needShares = computed(() => docs.value.kyogisho || docs.value.toki);
       // 入力欄のタブ（1度に1つの入力欄だけを表示して、縦に長くならないようにする）
@@ -1640,14 +1879,15 @@
         const d = docs.value;
         const list = [{ id: "docs", label: "作成する書類" }, { id: "family", label: "被相続人・相続人" }];
         if (d.setsumeizu || d.kyogisho || d.toki) list.push({ id: "pattern", label: "相続パターン" });
-        if (d.kyogisho || d.toki) list.push({ id: "assets", label: "相続財産" });
+        if (d.kyogisho || d.toki || d.haigusha) list.push({ id: "assets", label: "相続財産" });
         if (d.toki) list.push({ id: "office", label: "登記所・登記申請書" });
         if (d.ichiranzu || d.kyogisho) list.push({ id: "info", label: "各書類の情報" });
         list.push({ id: "ledger", label: "個体・履歴" });      // 人物・不動産の個体管理と時系列の履歴（手続をまたぐ）
+        list.push({ id: "guide", label: "手続の手引き" });      // 戸籍の集め方・申出の方法・代理・再交付・提出先ごとの要件（解説。js/guide.js）
         return list;
       });
       const activeInputTab = computed(() => inputTabs.value.some((t) => t.id === inputTab.value) ? inputTab.value : "docs");
-      const usesPatterns = computed(() => docs.value.setsumeizu || docs.value.toki || docs.value.kyogisho);
+      const usesPatterns = computed(() => docs.value.setsumeizu || docs.value.toki || docs.value.kyogisho || docs.value.haigusha);
 
       // ------------------------------------------------------------
       // 通数（同じ内容を何通印刷するか）
@@ -1947,6 +2187,15 @@
               "日付は、年と月が自動で入ります。1つ入力して「他の日付にコピー」を押すと、すべての日付欄に反映されます。"
             ]
           },
+          guide: {
+            title: "手続の手引き",
+            short: "戸籍謄本の集め方、郵送での手続、本人以外でもできるか（委任状）、写しの再交付、提出先ごとの要件の解説です。",
+            items: [
+              "戸籍謄本の集め方（出生から死亡までのたどり方、窓口・郵送・広域交付の違い、費用）、申出の方法（窓口・郵送、申出をする登記所、必要書類）、代理人（親族・資格者）と委任状、法定相続情報一覧図の写しの再交付、提出先ごと（法務局・税務署・年金事務所・金融機関など）の要件を、まとめています。",
+              "各節の最後に、**出典**（法務局・国税庁などの公表資料）のリンクと、確認した日を付けています。制度や運用は変わることがあるので、**申出や提出の前に、管轄の登記所と提出先で、最新の取扱いを確認してください**。",
+              "文章は、js/guide.js にあります。制度が変わったときは、そのファイルを直します。"
+            ]
+          },
           ledger: {
             title: "個体・履歴",
             short: "人物と不動産を、手続をまたいで「同じもの」として管理します。住所の変更や名義の変動を、日付をつけて残せます。",
@@ -2129,6 +2378,17 @@
         const h = listHeirs().find((x) => String(x.id) === String(agreement.value.futureHeirId));
         return h ? (h.name || "〇〇") : "";
       }
+      // 申出書の「被相続人名義の不動産の有無」の欄に書く、不動産所在事項（または不動産番号）。
+      // 「相続財産」タブの不動産（土地・建物・区分建物）の入力から、自動で作る（財産の入力と、申出書をつなげる）
+      const moshideRealEstateLines = computed(() => (registration.value.properties || []).filter(isRealEstate).map((pr) => {
+        if (pr.number) return "不動産番号　" + pr.number;
+        const loc = pr.location || "（所在未入力）";
+        if (pr.kind === "land") return loc + (pr.lotNo ? "　" + pr.lotNo : "");
+        if (pr.kind === "building") return loc + (pr.lotNo ? "　家屋番号 " + pr.lotNo : "");
+        return loc + (pr.buildingName ? "　" + pr.buildingName : "") + (pr.lotNo ? "　家屋番号 " + pr.lotNo : "") + (pr.unitName ? "　" + pr.unitName : "");
+      }));
+      // 不動産が入力されたら、「被相続人名義の不動産がある」に、自動でチェックする
+      watch(() => moshideRealEstateLines.value.length, (n) => { if (n > 0) filing.value.hasRealEstate = true; });
       // 不動産の表示（登記事項証明書のとおりに記載する）。土地・建物・区分建物で記載事項が異なる。
       //   不動産番号を記載した場合は、所在・地番等の記載を省略できる（法務局の記載例）。
       function kyoKindWord(g) { return g.properties.every(isRealEstate) ? "不動産" : "財産"; }
@@ -2287,6 +2547,11 @@
       function legalLabel(status) {
         return { minor: "未成年者", ward: "成年被後見人" }[status] || "";
       }
+      // 相続人の状況ごとの「法定代理人（または同意する人）の資格」の選択肢
+      //   minor=未成年者 / ward=成年被後見人 / curatee=被保佐人・被補助人（本人が行い、保佐人・補助人が同意する）
+      function repRoleOptions(status) {
+        return ({ minor: ["親権者", "未成年後見人", "特別代理人"], ward: ["成年後見人", "後見監督人", "特別代理人"], curatee: ["保佐人", "補助人", "臨時保佐人", "臨時補助人"] })[status] || [];
+      }
       function hasLegalRep(person) {
         const st = applicantInfo(person).status;
         return st === "minor" || st === "ward";
@@ -2305,26 +2570,185 @@
         const age = ageOf(person, at);
         return age !== null && age < 18;
       }
-      // 遺産分割協議・登記申請書で注意が必要な相続人（未成年者・成年被後見人など）の警告
+      // 相続人が1人だけのとき: 遺産分割は要らない（協議する相手がいない）。その人が、全部を単独で相続する（法定相続分は、全部）
+      const singleHeirNote = computed(() => {
+        const heirs = listHeirs();
+        if (heirs.length !== 1) return null;
+        return { name: heirs[0].name || "未入力", text: "相続人が1人（" + (heirs[0].name || "未入力") + "さん）だけなので、遺産分割協議は要りません。全部を、その人が単独で相続します（法定相続分は、全部）。遺産分割協議書は作りません。" };
+      });
+      // 遺産分割協議・登記申請書で注意が必要な相続人（未成年者・成年被後見人・被保佐人など）の警告。info=true は、参考
       const legalWarnings = computed(() => {
         const heirs = listHeirs();
         const out = [];
+        const specialReps = {};          // 特別代理人の氏名 → その人が代理することになっている相続人の数
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const nm = (h) => (h.name || "未入力");
+        if (docs.value.kyogisho && heirs.length === 1) out.push({ id: null, text: "相続人が1人だけなので、遺産分割協議書は作れません（協議する相手がいません）。「作成する書類」で、遺産分割協議書のチェックを外してください。" });
+        const sameNameHeir = (h, name) => !!name && heirs.some((o) => o !== h && (o.name || "").trim() && o.name === name);
         heirs.forEach((h) => {
           const info = applicantInfo(h);
+          const repName = (info.repName || "").trim();
           if (info.status === "none" && possibleMinor(h)) {
-            out.push({ id: h.id, text: (h.name || "未入力") + "：生年月日から未成年者（18歳未満）の可能性があります。該当する場合は「相続人の状況」を「未成年者」にしてください。" });
+            out.push({ id: h.id, text: nm(h) + "：生年月日から未成年者（18歳未満）の可能性があります。該当する場合は「相続人の状況」を「未成年者」にしてください。" });
           }
           if (info.status === "minor" || info.status === "ward") {
-            if (!(info.repName || "").trim()) out.push({ id: h.id, text: (h.name || "未入力") + "：法定代理人の氏名が未入力です。" });
-            const repIsHeir = (info.repRole === "親権者" || info.repRole === "成年後見人") &&
-              heirs.some((o) => o !== h && (o.name || "").trim() && o.name === info.repName);
+            if (!repName) out.push({ id: h.id, text: nm(h) + "：法定代理人の氏名が未入力です。" });
+            const repIsHeir = ["親権者", "成年後見人", "未成年後見人"].indexOf(info.repRole) >= 0 && sameNameHeir(h, info.repName);
             if (repIsHeir && docs.value.kyogisho) {
-              out.push({ id: h.id, text: (h.name || "未入力") + "：" + info.repRole + "（" + info.repName + "）も相続人のため、遺産分割協議は利益相反になります。家庭裁判所で特別代理人を選任してください。" });
+              out.push({ id: h.id, text: nm(h) + "：" + info.repRole + "（" + info.repName + "）も相続人のため、遺産分割協議は利益相反になります。家庭裁判所で特別代理人を選任してください。" + (info.status === "ward" ? "（成年後見監督人がいるときは、その人が本人を代表するので、特別代理人は要りません。「法定代理人の資格」を「後見監督人」にしてください。）" : "") });
+            }
+            if (info.repRole === "特別代理人" && repName) {
+              specialReps[repName] = (specialReps[repName] || 0) + 1;
+              if (sameNameHeir(h, info.repName)) {
+                out.push({ id: h.id, text: nm(h) + "：特別代理人（" + info.repName + "）が、ほかの相続人でもあります。遺産分割で利益が対立するため、特別代理人に選ばれないことがあります（相続人以外の人を選ぶのが一般的です）。" });
+              }
+            }
+            // 18歳の誕生日が近い未成年者: 成年に達したあとに協議すれば、特別代理人は要らない
+            if (info.status === "minor") {
+              const b = parseWareki(h.birth), adult = b ? Ledger.eighteenthBirthday(b) : null;
+              if (adult) {
+                const days = Math.ceil((adult - today) / 86400000);
+                if (days > 0 && days <= 365) out.push({ id: h.id, info: true, text: nm(h) + "（参考）：" + Ledger.formatWareki(adult) + "（あと" + days + "日）に18歳になり、未成年者でなくなります。それ以後に遺産分割協議をすれば、特別代理人は要りません（相続登記の期限には注意してください）。" });
+              }
+            }
+          }
+          if (info.status === "curatee") {
+            if (!repName) out.push({ id: h.id, text: nm(h) + "：同意する人（保佐人・補助人）の氏名が未入力です。" });
+            if ((info.repRole === "保佐人" || info.repRole === "補助人") && sameNameHeir(h, info.repName) && docs.value.kyogisho) {
+              out.push({ id: h.id, text: nm(h) + "：" + info.repRole + "（" + info.repName + "）も相続人のため、遺産分割協議は利益相反になります。家庭裁判所で" + (info.repRole === "保佐人" ? "臨時保佐人" : "臨時補助人") + "を選任してください（保佐監督人・補助監督人がいるときは、その人が代表します）。" });
             }
           }
         });
+        // 同じ親権者（成年後見人）が、2人以上の未成年者（成年被後見人）を代理して遺産分割協議をするとき（本人どうしの利益も対立する）
+        if (docs.value.kyogisho) {
+          const byRep = {};
+          heirs.forEach((h) => {
+            const info = applicantInfo(h), rn = (info.repName || "").trim();
+            if ((info.status === "minor" || info.status === "ward") && rn && ["親権者", "成年後見人", "未成年後見人"].indexOf(info.repRole) >= 0) (byRep[rn] = byRep[rn] || []).push(h);
+          });
+          Object.keys(byRep).forEach((rn) => {
+            if (byRep[rn].length > 1) out.push({ id: null, text: "法定代理人（" + rn + "）が、" + byRep[rn].length + "人の相続人（" + byRep[rn].map((h) => h.name || "未入力").join("・") + "）を代理することになっています。本人どうしの利益も対立するので、1人の法定代理人が代理できるのは、1人だけです。ほかの人には、人数分の特別代理人が必要です。" });
+          });
+        }
+        Object.keys(specialReps).forEach((name) => {
+          if (specialReps[name] > 1) out.push({ id: null, text: "特別代理人（" + name + "）が、" + specialReps[name] + "人の相続人（未成年者・成年被後見人）の特別代理人になっています。本人どうしの利益が対立するため、1人の特別代理人は、1人の本人しか代理できません。人数分の特別代理人が必要です。" });
+        });
         return out;
       });
+      // ------------------------------------------------------------
+      // 未成年者・成年被後見人の遺産分割協議: 法定代理人・特別代理人の要否と、手続の進め方
+      // ------------------------------------------------------------
+      //  needSpecial: true=特別代理人が必要 / false=要らない / null=要確認
+      const minorProcedures = computed(() => {
+        const heirs = listHeirs();
+        const out = [];
+        const nm = (h) => h.name || "未入力";
+        const sameName = (h, name) => !!name && heirs.some((o) => o !== h && (o.name || "").trim() && o.name === name);
+        const doneMap = registration.value.checklist || {};
+        const byRep = {};
+        heirs.forEach((h) => {
+          const info = applicantInfo(h), rn = (info.repName || "").trim();
+          if ((info.status === "minor" || info.status === "ward") && rn && ["親権者", "成年後見人", "未成年後見人"].indexOf(info.repRole) >= 0) (byRep[rn] = byRep[rn] || []).push(h);
+        });
+        heirs.forEach((h) => {
+          const info = applicantInfo(h);
+          if (info.status !== "minor" && info.status !== "ward") return;
+          const kind = info.status === "minor" ? "未成年者" : "成年被後見人";
+          const rn = (info.repName || "").trim();
+          let need = null, reason = "";
+          if (info.repRole === "後見監督人") { need = false; reason = "成年後見監督人が、本人を代表します。特別代理人の選任は要りません（監督人の選任の審判書などで資格を示します）。"; }
+          else if (heirs.length === 1) { need = false; reason = "相続人が、この人だけなので、遺産分割協議はありません（単独で相続します）。特別代理人は要りません。法定代理人が、本人に代わって手続します。"; }
+          else if (!docs.value.kyogisho) { need = false; reason = "遺産分割協議書を作らない（法定相続分どおりの登記、または遺言どおりの登記）ので、特別代理人は要りません。法定代理人が、本人に代わって手続します。"; }
+          else if (info.repRole === "特別代理人") { need = true; reason = "特別代理人が、本人に代わって、協議書に署名押印します（家庭裁判所の選任が必要です）。"; }
+          else if (rn && sameName(h, rn)) { need = true; reason = info.repRole + "（" + rn + "）も相続人です。法定代理人と本人の利益が対立するので、特別代理人が必要です（民法826条1項。成年被後見人は、民法860条）。"; }
+          else if (rn && byRep[rn] && byRep[rn].length > 1 && byRep[rn][0] !== h) { need = true; reason = "同じ法定代理人（" + rn + "）が代理するのは、本人のうち1人だけです（本人どうしの利益も対立します。民法826条2項）。この人には、別の特別代理人が必要です。"; }
+          else if (!rn) { need = null; reason = "法定代理人の氏名が未入力です。入力すると、特別代理人が必要かを判定します。"; }
+          else { need = false; reason = "法定代理人（" + rn + "）は、相続人ではありません。特別代理人は、要りません。"; }
+          const steps = need ? [
+            ["a", "特別代理人の候補者を決める", "特別な資格は要りませんが、遺産分割で利害関係のない成年者にします（ほかの相続人は不可。未成年者の祖父母、おじ・おばなどが多い）。候補者に、利益相反の内容を説明して、了解を得ておきます。決められないときは、家庭裁判所が専門職（弁護士・司法書士）を選びます（報酬は、本人の財産から支払われます）"],
+            ["b", "遺産分割協議書の案を作る", "このアプリで作れます（「各書類の情報」の「家庭裁判所に出す案として表示」にチェック）。家庭裁判所は、本人に不利でないか（法定相続分が確保されているか）を見ます"],
+            ["c", "家庭裁判所に、特別代理人選任の申立てをする", "本人（" + kind + "）の住所地の家庭裁判所へ。申立書、収入印紙800円（本人1人につき）、連絡用の郵便切手、" + kind + "の戸籍謄本、法定代理人の戸籍謄本、候補者の住民票または戸籍附票、協議書の案。下の「申立書に書く内容」を使えます"],
+            ["d", "審判書の謄本を受け取る", "選任された特別代理人の氏名と、権限（案の協議に限る）を確認します"],
+            ["e", "特別代理人が出席して、協議書に署名押印（実印）する", "審判で認められた案のとおりに協議します（案と違う内容にはできません）"],
+            ["f", "登記などに使う書類をそろえる", "審判書の謄本、特別代理人の印鑑証明書など（「登記所・登記申請書」タブのチェックリストにも出ます）"]
+          ].map(([k, text, note]) => ({ key: "minor_" + h.id + "_" + k, text, note, done: !!doneMap["minor_" + h.id + "_" + k] })) : [];
+          out.push({ id: h.id, name: nm(h), kind, repRole: info.repRole, repName: rn, need, reason, steps });
+        });
+        return out;
+      });
+      // 家庭裁判所の「特別代理人選任申立書」に書き写す内容（記載のメモ。申立書の様式は、裁判所のホームページにあります）
+      function specialAgentDraft(id) {
+        const h = listHeirs().find((x) => x.id === id);
+        if (!h) return "";
+        const info = applicantInfo(h);
+        const heirs = listHeirs();
+        const kind = info.status === "ward" ? "成年被後見人" : "未成年者";
+        const L = [];
+        L.push("【特別代理人選任の申立て：記載内容のメモ】（家庭裁判所の様式に書き写してください）");
+        L.push("申立人（" + (info.repRole === "特別代理人" ? "親権者または後見人" : info.repRole) + "）：" + (info.repName || "（未入力）") + "　住所：" + (info.repAddr || "（未入力）"));
+        L.push(kind + "（特別代理人を付ける人）：" + (h.name || "（未入力）") + "　生年月日：" + (h.birth || "（未入力）") + "　住所：" + (h.addr || "（未入力）"));
+        L.push("被相続人：" + (deceased.value.name || "（未入力）") + "（" + (deceased.value.death || "死亡年月日は未入力") + "死亡）　最後の住所：" + (deceased.value.lastAddr || "（未入力）"));
+        L.push("相続人：" + heirs.map((x) => (x.name || "未入力") + "（" + (x.role || "").replace(/[（）]/g, "") + "）").join("、"));
+        L.push("特別代理人候補者：（氏名・住所・生年月日・" + kind + "との関係を書く）");
+        L.push("申立ての趣旨：" + kind + "のための特別代理人の選任を求める。");
+        L.push("申立ての理由：被相続人の相続人は、上記のとおりである。" + (info.repName ? "申立人（" + info.repName + "）と" : "法定代理人と") + kind + "は共同相続人であり、遺産分割協議をすることは、利益が相反する行為（民法" + (info.status === "ward" ? "860条・826条" : "826条") + "）にあたるため、特別代理人の選任を求める。遺産分割協議書（案）のとおり、協議をする予定である。");
+        L.push("添付書類：" + kind + "の戸籍謄本／法定代理人の戸籍謄本／特別代理人候補者の住民票または戸籍附票／遺産分割協議書（案）／（利害関係人からの申立てのとき）利害関係を示す資料");
+        L.push("費用：収入印紙800円（本人1人につき）と、連絡用の郵便切手（額は、家庭裁判所に確認）");
+        return L.join("\n");
+      }
+      function copyText(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); return true; }
+        } catch (e) { /* 使えない環境では、画面の文字を選んで複写する */ }
+        return false;
+      }
+      // ------------------------------------------------------------
+      // 相続登記の期限（義務化）と、集める書類のチェックリスト
+      // ------------------------------------------------------------
+      //  ・相続（所有権の取得）を知った日から3年以内（令和6年4月1日から義務。それより前の相続は、令和6年4月1日または知った日の遅い日から3年以内）
+      //  ・遺産分割が成立したときは、成立の日から3年以内（法定相続分を超えて取得した分）
+      //  期限は、起算日を含めて数える安全側の目安（起算日の3年後の応当日の前日）。正確な期限は、法務局・専門家に確認する。
+      const tokiPrep = computed(() => {
+        const r = registration.value;
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const law = new Date(2024, 3, 1);
+        const judge = (deadline) => { const days = Math.ceil((deadline - today) / 86400000); return { days, level: days < 0 ? "over" : days <= 180 ? "soon" : "ok" }; };
+        const made = (base) => { const deadline = Ledger.deadlineAfterYears(base, 3); return Object.assign({ baseText: Ledger.formatWareki(base), deadline, deadlineText: Ledger.formatWareki(deadline) }, judge(deadline)); };
+        const knownInput = parseWareki(r.knownOn);
+        const known = knownInput || parseWareki(deceased.value.death);
+        const main = known ? Object.assign(made(known < law ? law : known), { before: known < law, fromDeath: !knownInput }) : null;
+        const div = parseWareki(r.divisionOn);
+        return { main, second: div ? made(div) : null };
+      });
+      const tokiChecklist = computed(() => {
+        const done = registration.value.checklist || {};
+        const list = [];
+        const add = (key, text, note) => list.push({ key, text, note: note || "", done: !!done[key] });
+        const heirs = listHeirs();
+        const statuses = heirs.map((h) => applicantInfo(h).status);
+        const siblingRank = effectiveChildCount.value === 0 && effectiveParentCount.value === 0 && siblings.value.some((x) => (x.name || "").trim());
+        const hasDead = heirs.some((h) => h.death) || children.value.some((c) => c.death && (c.substitutes || []).length > 0) || siblings.value.some((c) => c.death && (c.substitutes || []).length > 0);
+        add("seikyu", "登記申請書（このアプリで作成）と、収入印紙（登録免許税）", "登録免許税は、原則、固定資産税評価額の1000分の4。免税措置がある場合があります（「相続財産」タブ）");
+        add("hishosoku", "被相続人の出生から死亡までの戸籍謄本等（または、法定相続情報一覧図の写し／申請書に法定相続情報番号を書く）", "遺言による相続のときは、死亡の事実が分かる戸籍謄本等だけでよい");
+        if (siblingRank) add("fubo", "被相続人の父母の出生から死亡までの戸籍謄本等", "兄弟姉妹が相続人になるとき");
+        add("josseki", "被相続人の住民票の除票（または戸籍の附票）", "登記簿上の住所と本籍が同じときは不要。住所のつながりが分かるもの");
+        add("souzokunin", "相続人全員の現在の戸籍謄本（被相続人の死亡日以後に証明されたもの）", "遺言による相続のときは、不動産を取得する相続人のものだけでよい");
+        if (hasDead) add("shibo", "亡くなっている相続人（先に亡くなった人、後に亡くなった人）の、出生から死亡までの戸籍謄本等", "相続関係を確認するために必要です。範囲は登記所に確認してください");
+        add("jusho", "不動産を取得する相続人の住民票の写し（または戸籍の附票）", "");
+        if (docs.value.kyogisho) add("kyogisho", "遺産分割協議書（相続人全員の実印）と、相続人全員の印鑑証明書", "未成年者・成年被後見人がいるときは、下の特別代理人などの書類も");
+        if (statuses.some((st) => st === "minor" || st === "ward")) {
+          add("shikaku", "法定代理人の資格を示す書類（親権者：戸籍謄本／成年後見人：後見登記の登記事項証明書など）", "発行から3か月以内などの指定があることがあります。登記所に確認");
+          if (heirs.some((h) => applicantInfo(h).repRole === "特別代理人")) add("tokubetsu", "特別代理人の選任審判書の謄本と、特別代理人の印鑑証明書", "遺産分割協議書に、署名押印をする特別代理人のもの");
+        }
+        if (statuses.some((st) => st === "curatee")) add("doui", "保佐人・補助人の同意を示す書類（同意書など）", "必要な書類は、登記所に確認してください");
+        if (registration.value.agent && registration.value.agent.enabled) add("ininjo", "登記申請の委任状（このアプリで作成）", "");
+        add("yuso", "郵送で申請するときは、書留郵便などで送り、返信用の封筒（還付書類・登記完了証の返送用）を同封", "登記識別情報の受取方法も決めておきます（窓口、または本人限定受取郵便）");
+        return list;
+      });
+      function toggleChecklist(key) {
+        const c = registration.value.checklist = registration.value.checklist || {};
+        if (c[key]) delete c[key]; else c[key] = true;
+      }
 
       // 入力する価額が「被相続人の持分だけの価額」か（共有持分で、市区町村が持分ごとに価格を出している場合）
       function valueIsShareBasis(pr) { return pr.rightKind === "share" && pr.valueBasis === "share"; }
@@ -2401,6 +2825,12 @@
       // 相続財産（不動産・預貯金・その他）は1つの一覧に一元化する。
       // 不動産（土地・建物・区分建物）は、遺産分割協議書と登記申請書の両方に使い、
       // 預貯金・その他は遺産分割協議書にだけ載る。
+      // 配偶者居住権（民法1028条以下。令和2年4月1日以後に始まった相続）。建物の財産ごとのオプション
+      //   term: life=配偶者の終身の間 / years=年数  special: 第三者に使用・収益をさせられる特約
+      //   timing: same=相続登記と同時に（連件で）申請 / later=相続登記が済んでから、別に申請（相続登記と切り離す）
+      function defaultSpouseRight() {
+        return { enabled: false, term: "life", years: "", special: false, timing: "later", causeDate: "令和〇年〇月〇日", resided: false };
+      }
       function newAsset(kind, office, otherKind) {
         return {
           id: "prop_" + Math.random().toString(36).slice(2, 8),
@@ -2409,6 +2839,7 @@
           assessedValue: "", patternId: activePatternId.value,
           rightKind: "full",      // full=所有権全部 / share=共有持分（被相続人が共有者の1人だった場合）
           deceasedShare: "",      // 被相続人の持分（例 1/2）
+          spouseRight: defaultSpouseRight(),   // 配偶者居住権（オプション。建物・区分建物だけ）
           valueBasis: "whole",    // 共有持分のときの、入力する価額の基準: whole=不動産全体の価額 / share=被相続人の持分だけの価額
           // 区分建物
           buildingName: "", unitName: "", hasSiteRight: true, landRightValue: "",
@@ -2429,7 +2860,8 @@
         Object.keys(d).forEach((k) => { if (pr[k] === undefined) pr[k] = d[k]; });
         if (!Array.isArray(pr.coOwners)) pr.coOwners = [];      // すでに共有者として登記されている相続人 [{ id, rank }]
         if (pr.otherKind === undefined) pr.otherKind = "";
-        if (pr.valueBasis !== "share") pr.valueBasis = "whole";      // 古いファイルは、不動産全体の価額
+        if (pr.valueBasis !== "share") pr.valueBasis = "whole";
+        pr.spouseRight = Object.assign(defaultSpouseRight(), pr.spouseRight && typeof pr.spouseRight === "object" ? pr.spouseRight : {});      // 古いファイルは、不動産全体の価額
         return pr;
       }
       const REAL_ESTATE_KINDS = ["land", "building", "unit"];
@@ -2580,7 +3012,7 @@
       function removeSiteRight(pr, i) { pr.siteRights.splice(i, 1); }
       // 申請人（取得者）の追加情報（氏名ふりがな・国籍等・メールアドレス・住民票コード）
       function defaultApplicant() {
-        return { kana: "", email: "なし", nationality: "日本", juminCode: "", status: "none", repRole: "親権者", repName: "", repAddr: "" };
+        return { kana: "", email: "なし", nationality: "日本", juminCode: "", status: "none", repRole: "親権者", repName: "", repAddr: "", rep2Name: "", rep2Addr: "" };
       }
       // ------------------------------------------------------------
       // 共有者である相続人の住所変更（更正）登記
@@ -2649,6 +3081,11 @@
       }
       function setApplicantField(person, field, value) {
         registration.value.applicants[person.id] = Object.assign(applicantInfo(person), { [field]: value });
+        // 状況を変えたとき、いまの資格がその状況にない（例：成年被後見人なのに「親権者」）なら、先頭の資格にする
+        if (field === "status") {
+          const info = registration.value.applicants[person.id], opts = repRoleOptions(value);
+          if (opts.length && opts.indexOf(info.repRole) < 0) info.repRole = opts[0];
+        }
       }
       // 登記の目的: 所有権全部なら「所有権移転」、共有持分なら「○○持分全部移転」、
       // 両方を同じ登記申請書に含めるなら「所有権移転及び○○持分全部移転」（法務局のチェックリスト）
@@ -2821,6 +3258,45 @@
           tax: calcRegistrationTax(g.properties, registration.value.applyExemption, registration.value.applicationDate, ctxFn)
         });
       }));
+      // ------------------------------------------------------------
+      // 配偶者居住権（オプション）。相続登記とは別の書類として作る（同時に連件で申請することも、相続登記が済んでから別に申請することもできる）
+      // ------------------------------------------------------------
+      //  ・取得の原因は、遺産分割（協議）・遺贈・死因贈与・審判。法定相続や「相続させる」旨の遺言では取得できない（法務省民二第744号）
+      //  ・被相続人が配偶者以外の人と共有していた建物には、成立しない（民法1028条1項ただし書）。建物だけ（土地は含まない）
+      //  ・所有者が、被相続人名義のままのときは、先に、相続による所有権の移転の登記が必要
+      //  ・登録免許税は、建物の固定資産税評価額の1000分の2（目安）
+      function spouseRightTermText(pr) {
+        const sr = pr.spouseRight || {};
+        return sr.term === "years" ? (zen(String(sr.years || "").trim() || "〇") + "年") : "配偶者居住権者の死亡時まで";
+      }
+      function haigushaInfoOf(pr) {
+        const sr = pr.spouseRight || defaultSpouseRight();
+        const sp = spouse.value;
+        const warnings = [];
+        const dd = parseWareki(deceased.value.death);
+        if (!spouseIsHeir.value) warnings.push("配偶者がいない（または、相続人でない）ので、配偶者居住権は成立しません。");
+        if (dd && dd < new Date(2020, 3, 1)) warnings.push("令和2年4月1日より前に始まった相続には、配偶者居住権はありません。");
+        if (!docs.value.kyogisho) warnings.push("配偶者居住権は、遺産分割協議（または、遺言による遺贈・死因贈与、家庭裁判所の審判）で取得します。法定相続分や、「相続させる」旨の遺言では、取得できません。「作成する書類」で、遺産分割協議書も作ってください。");
+        if (pr.rightKind === "share") warnings.push("被相続人が、配偶者以外の人と共有していた建物には、配偶者居住権は成立しません（配偶者との共有は可）。共有者を確認してください。");
+        if (!sr.resided) warnings.push("配偶者が、相続開始の時に、この建物に居住していたことを確認して、チェックを入れてください（居住していなかったときは、成立しません）。");
+        const pat = patternFor(pr);
+        const acq = acquirersOf(pat).filter((x) => deathKind(x) !== "after");
+        const owners = acq.some((x) => x.id !== "spouse") ? acq.filter((x) => x.id !== "spouse") : acq;
+        if (acq.length === 0) warnings.push("この建物の所有者（取得者）がいません。「相続パターン」で、取得者を選んでください。");
+        else if (acq.length === 1 && acq[0].id === "spouse") warnings.push("配偶者が、建物の所有権も取得するので、配偶者居住権は要りません（所有権と、混ざって消えます）。");
+        if (!(pr.office || "").trim()) warnings.push("管轄登記所が未入力です。");
+        const base = Math.floor(toInt(pr.assessedValue) / 1000) * 1000;
+        let tax = Math.floor((base * 2 / 1000) / 100) * 100;
+        if (base > 0 && tax < 1000) tax = 1000;
+        const causeDate = Ledger.hasDate(sr.causeDate) ? sr.causeDate : (Ledger.hasDate(agreement.value.date) ? agreement.value.date : "令和〇年〇月〇日");
+        return {
+          id: pr.id, pr, spouse: sp, owners, causeDate, termText: spouseRightTermText(pr), special: !!sr.special, timing: sr.timing === "same" ? "same" : "later",
+          office: (pr.office || "").trim(), propLines: propertyLines(pr), base, tax, valueMissing: toInt(pr.assessedValue) <= 0, warnings
+        };
+      }
+      const haigushaApps = computed(() => registration.value.properties
+        .filter((pr) => isRealEstate(pr) && pr.kind !== "land" && pr.spouseRight && pr.spouseRight.enabled)
+        .map((pr) => haigushaInfoOf(pr)));
       // 振り分けの確認表: 各財産が、遺産分割協議書のどの条・どの登記申請書に入るか
       const allocationRows = computed(() => {
         const apps = applications.value, kys = kyogishoGroups.value;
@@ -2871,13 +3347,17 @@
       }
 
       function showPreview(type) {
+        ensureRolesForPreview(type || "ichiranzu");
         docType.value = type || "ichiranzu";
         currentView.value = "preview";
         if (docType.value === "ichiranzu" || docType.value === "setsumeizu") {
           const isCertified = docType.value === "ichiranzu";
           // 相続関係説明図は、選択中の相続パターンの「相続する／しない」を反映する
           const baseState = currentFullState();
-          const pageState = isCertified ? baseState : applyPatternToState(baseState, activePattern.value);
+          // 二重資格者: 法定相続情報一覧図は、設定の方式（重複して書く／1つの枠に書く）。相続関係説明図は、いつも資格ごとに書き、同一人物と付記する
+          const pageState = Ledger.applyDualDisplay(isCertified ? baseState : applyPatternToState(baseState, activePattern.value), {
+            certified: isCertified, mode: dualCapacity.value.ichiranzu.mode, show: dualCapacity.value.ichiranzu.show, policy: dualCapacity.value.policy
+          });
           renderedPages.value = DiagramEngine.buildPages(pageState, { isCertified });
           currentPage.value = 0;
           nextTick(renderAllPages);
@@ -2940,7 +3420,8 @@
           siblings: siblings.value, parents: parents.value, creator: creator.value,
           filing: filing.value, extraRelations: extraRelations.value,
           successorPatterns: successorPatterns.value, activePatternId: activePatternId.value,
-          registration: registration.value, docs: docs.value, agreement: agreement.value
+          registration: registration.value, docs: docs.value, agreement: agreement.value,
+          dualCapacity: dualCapacity.value
         }));
       }
       // 続柄は「（長男）」の形にそろえる（カッコなしで保存されたものも、カッコつきにする）
@@ -2949,6 +3430,10 @@
         return inner ? "（" + inner + "）" : "";
       }
       function applyData(data) {
+        handoffSuspend++;
+        try { applyDataInner(data); } finally { handoffSuspend--; }
+      }
+      function applyDataInner(data) {
         data = data || {};
         deceased.value = Object.assign({ name: "", birth: "", death: "", lastAddr: "", lastHoseki: "" }, data.deceased);
         spouse.value = Object.assign({ role: "", name: "", birth: "", addr: "", death: "", deathTiming: "auto", isApplicant: false, isCreator: false }, data.spouse);
@@ -2982,13 +3467,15 @@
         extraRelations.value = Object.assign({
           illegitimateMotherName: "", fatherOtherPartnerName: "", motherOtherPartnerName: ""
         }, data.extraRelations);
+        dualCapacity.value = normalizeDual(data.dualCapacity);
         normalizeIds();
         syncAgentMode();
         registration.value = Object.assign({
           enabled: false, applicationDate: "", contact: "", lawNumber: "", applyExemption: true,
           omitDetailsWithNumber: false, noIdentifier: false, useNationality: true, applicants: {}, addrChanges: {},
-          delegationDate: ""
+          delegationDate: "", knownOn: "令和〇年〇月〇日", divisionOn: "令和〇年〇月〇日"
         }, data.registration, {
+          checklist: (data.registration && data.registration.checklist && typeof data.registration.checklist === "object") ? data.registration.checklist : {},
           agent: Object.assign({ enabled: false, name: "", address: "", pick: null }, data.registration && data.registration.agent),
           properties: (data.registration && Array.isArray(data.registration.properties)) ? data.registration.properties.map(fixAsset).filter(Boolean) : []
         });
@@ -2997,9 +3484,9 @@
         const legacyToki = !!(data.registration && data.registration.enabled);
         docs.value = Object.assign({
           ichiranzu: true, moshidesho: true, ininjo: false, setsumeizu: true, kyogisho: false,
-          toki: legacyToki, toukiIninjo: false, jusho: false, setsumeizuCopies: 1, kyogishoCopies: 1
+          toki: legacyToki, toukiIninjo: false, haigusha: false, jusho: false, setsumeizuCopies: 1, kyogishoCopies: 1
         }, data.docs);
-        agreement.value = Object.assign({ date: "", otherAssets: "", futureHeirId: "" }, data.agreement);
+        agreement.value = Object.assign({ date: "", otherAssets: "", futureHeirId: "", isDraft: false }, data.agreement);
         if (Array.isArray(data.successorPatterns) && data.successorPatterns.length > 0) {
           successorPatterns.value = data.successorPatterns.map((p) => ({
             id: p.id || newPatternId(),
@@ -3047,7 +3534,7 @@
       function docAvailable(type) {
         const e = docEnabled.value;
         return !!({ ichiranzu: e.ichiranzu, moshidesho: e.moshidesho, ininjo: e.ininjo, setsumeizu: e.setsumeizu,
-          kyogisho: e.kyogisho, touki: e.toki, toukiIninjo: e.toukiIninjo, jusho: e.jusho })[type];
+          kyogisho: e.kyogisho, touki: e.toki, toukiIninjo: e.toukiIninjo, haigusha: e.haigusha, jusho: e.jusho })[type];
       }
       function stashActiveCase() {
         const cur = cases.value.find((c) => c.id === activeCaseId.value);
@@ -3083,6 +3570,12 @@
       //  ・履歴（住所・氏名の変更、不動産の名義の変動）は、台帳（ledger）に日付つきで残す。保存ファイルに入る
       //  ・手続から分かる流れ（被相続人の死亡による相続）は、保存せず、そのつど計算して並べる
       Ledger.shareParser = parseShare;
+      // 手続の手引き（js/guide.js の文章）。文章は、HTMLの特殊文字を無害にしてから、**太字** だけを強調にして出す
+      const guide = window.GuideData || { asOf: "", intro: "", sections: [] };
+      function guideHtml(text) {
+        return String(text == null ? "" : text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      }
+      function guideToggleAll(open) { document.querySelectorAll(".guide-tab details").forEach((d) => { d.open = open; }); }
       const ledger = ref(Ledger.emptyLedger());
       const ledgerCauses = ["売買", "贈与", "相続", "遺産分割", "持分移転", "住所変更・更正", "分筆・合筆", "その他"];
       // 全手続の入力データ（開いている手続は、いまの入力内容）
@@ -3179,6 +3672,105 @@
         Ledger.mergeLedgerPeople(ledger.value, drop, keep);
         return true;
       }
+      // ---- 二重資格（いま開いている手続）----
+      const dualShowFor = (g) => {
+        const cur = dualCapacity.value.ichiranzu.show[g.pid];
+        return (Array.isArray(cur) && cur.some((c) => g.caps.indexOf(c) >= 0)) ? cur.filter((c) => g.caps.indexOf(c) >= 0) : Ledger.defaultShow(g.caps, dualCapacity.value.policy);
+      };
+      const dualView = computed(() => {
+        if (!(currentView.value === "input" && activeInputTab.value === "ledger")) return null;
+        const data = { deceased: deceased.value, spouse: spouse.value, children: children.value, siblings: siblings.value, parents: parents.value };
+        const map = legalShareMap();
+        const firstId = {};
+        estateUnitsRaw().forEach((u) => { if (u.pid && firstId[u.pid] === undefined) firstId[u.pid] = u.id; });
+        return {
+          groups: Ledger.dualGroups(data).map((g) => Object.assign({}, g, {
+            share: map[firstId[g.pid]] ? Ledger.fracText(map[firstId[g.pid]]) : "",
+            show: dualShowFor(g),
+            capNames: g.caps.map((c) => ({ key: c, name: Ledger.CAP_NAMES[c] }))
+          })),
+          candidates: Ledger.dualCandidates(data),
+          hasSpouseSibling: Ledger.dualGroups(data).some((g) => g.caps.indexOf("spouse") >= 0 && (g.caps.indexOf("sibling") >= 0 || g.caps.indexOf("sibling_sub") >= 0))
+        };
+      });
+      function findPersonById(id) { let hit = null; forEachPerson((q) => { if (String(q.id) === String(id)) hit = q; }); return hit; }
+      // 同じ手続の中の、同じ人（氏名・生年月日が同じ）を、同一人物（二重資格）としてまとめる
+      function dualMerge(aId, bId) {
+        const a = findPersonById(aId), b = findPersonById(bId);
+        if (a && b) b.pid = a.pid;
+      }
+      // 二重資格を解いて、別の人にする
+      function dualSplit(id) { const q = findPersonById(id); if (q) q.pid = Ledger.newPid(); }
+      function dualToggleShow(g, cap) {
+        const cur = dualShowFor(g).slice();
+        const i = cur.indexOf(cap);
+        if (i >= 0) { if (cur.length > 1) cur.splice(i, 1); } else cur.push(cap);
+        dualCapacity.value.ichiranzu.show[g.pid] = g.caps.filter((c) => cur.indexOf(c) >= 0);
+      }
+      function dualResetShow(pid) { delete dualCapacity.value.ichiranzu.show[pid]; }
+
+      // ---- 親族関係の台帳（親子・婚姻・縁組）----
+      function ledgerImportRelations() {
+        const n = Ledger.importRelations(ledgerCasesList(), ledger.value);
+        notice.value = { open: true, title: "親族関係を台帳に登録しました", lines: [
+          n > 0 ? n + "件の親子・婚姻の関係を、各手続の入力から登録しました。" : "新しく登録する関係はありませんでした。",
+          "被相続人の実子は、配偶者の実子でもあるものとして登録しています。違うところ（継子・連れ子など）は、下の一覧で直してください。"
+        ] };
+        return n;
+      }
+      function ledgerAddParentChild() { ledger.value.relations.parentChild.push({ id: Ledger.newEntryId(), parent: "", child: "", kind: "natural", adoptedOn: "" }); }
+      function ledgerAddMarriage() { ledger.value.relations.marriages.push({ id: Ledger.newEntryId(), a: "", b: "", on: "", endedOn: "" }); }
+      function ledgerRemoveRelation(type, id) {
+        const list = type === "marriage" ? ledger.value.relations.marriages : ledger.value.relations.parentChild;
+        const i = list.findIndex((r) => r.id === id);
+        if (i >= 0) list.splice(i, 1);
+      }
+      const relationView = computed(() => {
+        const v = ledgerView.value;
+        if (!v) return null;
+        const persons = {};
+        v.people.forEach((q) => { persons[q.pid] = { name: (q.appearances.map((a) => a.name).find((x) => x) || ""), birth: q.birth, death: q.death }; });
+        const rel = ledger.value.relations;
+        const complete = { parentChild: rel.parentChild.filter((r) => r.parent && r.child), marriages: rel.marriages.filter((m) => m.a && m.b) };
+        const checks = Ledger.checkRelations(complete, persons).map((m) => Object.assign({ caseId: "" }, m));
+        ledgerCasesList().forEach((c) => {
+          const label = (c.data.deceased && c.data.deceased.name) || "被相続人（未入力）";
+          Ledger.checkCase(c.data, label, complete, persons).forEach((m) => checks.push(Object.assign({ caseId: c.id }, m)));
+        });
+        return {
+          options: v.people.map((q) => ({ pid: q.pid, label: (persons[q.pid].name || "（氏名未入力）") + (q.birth ? "（" + q.birth + "）" : "") })),
+          checks, parentChild: rel.parentChild, marriages: rel.marriages, activeCaseId: activeCaseId.value
+        };
+      });
+      // 台帳の人物情報（氏名・生年月日・死亡年月日・住所）。足りない人を手続に追加するときに使う
+      function personMaster(pid) {
+        const v = ledgerView.value;
+        const rec = v && v.people.find((q) => q.pid === pid);
+        if (!rec) return { name: "", birth: "", death: "", addr: "" };
+        const pick = (f) => (rec.appearances.map((a) => a[f]).find((x) => x) || "");
+        return { name: pick("name"), birth: pick("birth"), death: pick("death"), addr: pick("addr") };
+      }
+      // 台帳と食い違う手続（いま開いている手続）を、台帳に合わせて直す
+      function ledgerFix(fix) {
+        const m = personMaster(fix.pid);
+        const fill = (o) => { Object.assign(o, { pid: fix.pid, name: m.name, birth: m.birth, addr: m.addr }); if (m.death) o.death = m.death; };
+        const last = (arr) => arr[arr.length - 1];
+        const link = ledger.value.relations.parentChild.find((r) => r.parent === deceased.value.pid && r.child === fix.pid);
+        if (fix.type === "add_child" || (fix.type === "add_capacity" && fix.capacity === "child")) {
+          addChild(); const c = last(children.value); fill(c);
+          c.isAdopted = fix.type === "add_child" ? !!fix.adopted : !!(link && link.kind === "adoptive");
+          c.role = c.isAdopted ? "（養子）" : "（子）";
+        } else if (fix.type === "add_parent") { addParent(); fill(last(parents.value)); }
+        else if (fix.type === "add_sibling") { addSibling(); fill(last(siblings.value)); }
+        else if (fix.type === "add_spouse") { Object.assign(spouse.value, { pid: fix.pid, name: m.name, birth: m.birth, addr: m.addr }); if (m.death) spouse.value.death = m.death; }
+        else if (fix.type === "add_capacity" && fix.capacity === "substitute") {
+          const rel = ledger.value.relations;
+          const holder = children.value.find((c) => deathKind(c) === "before" && rel.parentChild.some((r) => r.parent === c.pid && r.child === fix.pid));
+          if (holder) { addSubstituteTo(holder); const sb = last(holder.substitutes); fill(sb); sb.role = "（代襲者）"; }
+          else notice.value = { open: true, title: "追加できません", lines: ["代襲される子（先に亡くなった人）が、この手続に入っていません。先にその人を追加してください。"] };
+        } else notice.value = { open: true, title: "自動では追加できません", lines: ["この資格は、人物の欄から手で追加してください。"] };
+      }
+
       function ledgerNotSame(key) { if (ledger.value.notSame.indexOf(key) < 0) ledger.value.notSame.push(key); }
 
       function switchCase(id) {
@@ -3444,8 +4036,12 @@
       });
 
       return {
+        guide, guideHtml, guideToggleAll, currentFullState, removeSpouse, hosekiAlerts, openTipKey,
+        haigushaApps, haigushaInfoOf, spouseRightTermText, singleHeirNote, minorProcedures, specialAgentDraft, copyText, moshideRealEstateLines, repRoleOptions, legalWarnings, tokiPrep, tokiChecklist, toggleChecklist, setApplicantField, applicantInfo,
         ledger, ledgerView, ledgerCauses, ledgerAddHistory, ledgerRemoveHistory, ledgerAddEvent, ledgerRemoveEvent,
         ledgerUnify, ledgerApplyAddress, ledgerSyncApplicant, ledgerMerge, ledgerNotSame, assessedLabel, propertyValue, valueIsShareBasis,
+        dualCapacity, dualView, dualMerge, dualSplit, dualToggleShow, dualResetShow, relationView,
+        ledgerImportRelations, ledgerAddParentChild, ledgerAddMarriage, ledgerRemoveRelation, ledgerFix, estateUnits, legalShareMap, listHeirs,
         currentView, showDemoSelector, expandedSpouse, expandedChildren, expandedSiblings, expandedParents,
         expandedSubstitutes, toggleSubstitute, isSubExpanded,
         deceased, spouse, children, siblings, parents, creator,

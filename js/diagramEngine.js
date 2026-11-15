@@ -36,7 +36,8 @@
      ようにする。
 
    state = {
-     deceased: { name, birth, death, lastAddr, lastHoseki },
+     （各人物には、任意の notes: [文字列, ...] を付けられる。二重資格者の「同一人物」などの付記。1行ずつ、枠の下に出す）
+      deceased: { name, birth, death, lastAddr, lastHoseki },
      spouse:   { role, name, birth, addr, isApplicant, isCreator, isSuccessor } | null,
      children: [ { role, name, birth, death, addr, isApplicant, isCreator,
                    isAdopted, isIllegitimate, isSuccessor, substitutes:[ 再帰可 ] } ],
@@ -171,7 +172,12 @@
   // 文字の上に線がかかってしまう。行数に応じて枠を伸ばして防ぐ。
   // （drawNode の行の配置: 見出し y+18、氏名 y+38、以降の情報行は y+56 から15ずつ）
   function neededNodeHeight(n) {
-    const lines = (n.honseki ? 1 : 0) + (n.addr ? 1 : 0) + (n.birth ? 1 : 0) + (n.death ? 1 : 0) + (n.mark ? 1 : 0);
+    if (n.certified) {
+      // 法定相続情報一覧図: 法務省の見本の順（情報の行 → 続柄 → 氏名 → 付記）に、1行15ずつ、上下に余白を付ける
+      const info = (n.honseki ? 1 : 0) + (n.addr ? 1 : 0) + (n.birth ? 1 : 0) + (n.death ? 1 : 0);
+      return 15 * (info + 2 + (n.notes ? n.notes.length : 0)) + 23;
+    }
+    const lines = (n.honseki ? 1 : 0) + (n.addr ? 1 : 0) + (n.birth ? 1 : 0) + (n.death ? 1 : 0) + (n.mark ? 1 : 0) + (n.notes ? n.notes.length : 0);
     const lastBaseline = lines > 0 ? 56 + 15 * (lines - 1) : 38;
     return lastBaseline + 16;
   }
@@ -186,7 +192,9 @@
     const suppress = hasSubs && isCertified;
     return Math.max(boxH, neededNodeHeight({
       addr: suppress ? "" : item.addr, birth: suppress ? "" : item.birth, death: item.death,
-      mark: !isCertified && !hasSubs && !item.death
+      mark: !isCertified && !hasSubs && !item.death,
+      notes: suppress ? [] : item.notes,
+      certified: isCertified
     }));
   }
 
@@ -271,6 +279,7 @@
         birth: suppressName ? "" : item.birth,
         addr: suppressName ? "" : item.addr,
         death: item.death || "",
+        notes: suppressName ? [] : (item.notes || []),     // 付記（二重資格者の「同一人物」など）
         // 申出人は法定相続情報一覧図に固有の概念（保管申出をする人）。
         // 相続関係説明図には申出人という概念がないため出さない。
         isApplicant: (isCertified && !suppressName) ? !!item.isApplicant : false,
@@ -371,7 +380,7 @@
 
     const decedentEntity = {
       role: "decedent",
-      h: Math.max(130, neededNodeHeight({ honseki: state.deceased.lastHoseki, addr: state.deceased.lastAddr, birth: state.deceased.birth, death: state.deceased.death })),
+      h: Math.max(isCertified ? 0 : 130, neededNodeHeight({ honseki: state.deceased.lastHoseki, addr: state.deceased.lastAddr, birth: state.deceased.birth, death: state.deceased.death, certified: isCertified })),
       label: "（被相続人）",
       name: state.deceased.name, birth: state.deceased.birth, death: state.deceased.death,
       honseki: state.deceased.lastHoseki, addr: state.deceased.lastAddr,
@@ -379,10 +388,11 @@
     };
     const spouseEntity = hasSpouse ? {
       role: "spouse",
-      h: Math.max(70, neededNodeHeight({ addr: state.spouse.addr, birth: state.spouse.birth, death: state.spouse.death, mark: !isCertified && !state.spouse.death })),
+      h: Math.max(isCertified ? 0 : 70, neededNodeHeight({ addr: state.spouse.addr, birth: state.spouse.birth, death: state.spouse.death, mark: !isCertified && !state.spouse.death, notes: state.spouse.notes, certified: isCertified })),
       label: state.spouse.role,
       name: state.spouse.name, birth: state.spouse.birth, addr: state.spouse.addr,
       death: state.spouse.death || "",
+      notes: state.spouse.notes || [],
       isApplicant: isCertified ? state.spouse.isApplicant : false,
       isCreator: state.spouse.isCreator,
       successorMark: (!isCertified && !state.spouse.death) ? (state.spouse.isSuccessor ? "相続人" : "相続しない") : ""
@@ -417,21 +427,44 @@
         };
       });
 
+      // 法務省の見本は、被相続人が上、配偶者が下（二重線でつなぐ）。
+      // 非嫡出子の母（被相続人の下に並べる）の線があるときは、母の線が配偶者の枠を貫かないよう、従来の並び（配偶者が上）にする
+      const decedentFirst = motherEntities.length === 0;
       const leftCore = [];
-      if (spouseEntity) leftCore.push(spouseEntity);
-      leftCore.push(decedentEntity);
+      if (decedentFirst) {
+        leftCore.push(decedentEntity);
+        if (spouseEntity) leftCore.push(spouseEntity);
+      } else {
+        if (spouseEntity) leftCore.push(spouseEntity);
+        leftCore.push(decedentEntity);
+      }
       motherEntities.forEach((m) => leftCore.push(m));
       leftNodes = stackColumn(LEFT_X, TOP_Y, leftCore, BOX_W);
 
       let i = 0;
-      const spouseNode = spouseEntity ? leftNodes[i++] : null;
-      const decedentNode = leftNodes[i++];
+      let spouseNode = null, decedentNode;
+      if (decedentFirst) {
+        decedentNode = leftNodes[i++];
+        spouseNode = spouseEntity ? leftNodes[i++] : null;
+      } else {
+        spouseNode = spouseEntity ? leftNodes[i++] : null;
+        decedentNode = leftNodes[i++];
+      }
       const motherNodes = motherEntities.map(() => leftNodes[i++]);
 
       const result = buildDescendantColumn(children, RIGHT_X, TOP_Y, BOX_W, 80, "child", isCertified);
       rightNodes = result.allNodes;
       descendantLinks = result.links;
 
+      centerShorterColumn(leftNodes, rightNodes);
+      // 子が1人だけ（子の系統も1つだけ）のときは、夫婦の二重線の中点の高さに子を揃えて、まっすぐな線にする
+      if (decedentFirst && spouseNode && result.directNodes.length === 1 && rightNodes.length === 1) {
+        const busY = (decedentNode.y + decedentNode.h / 2 + spouseNode.y - spouseNode.h / 2) / 2;
+        const dy = busY - rightNodes[0].y;
+        rightNodes.forEach((n) => { n.y += dy; });
+      }
+
+      // 線の接続先は、高さをそろえたあとの最終座標から求める（そろえる前の座標を使うと、線が子の位置からずれる）
       const legitimateTargets = [];
       const targetsByMother = {};
       result.directNodes.forEach((n) => {
@@ -446,7 +479,8 @@
 
       const childLeftLinks = [];
       if (legitimateTargets.length > 0) {
-        childLeftLinks.push({ fromNodes: [spouseNode, decedentNode], isDouble: true, targets: legitimateTargets });
+        const fromNodes = !spouseNode ? [null, decedentNode] : (decedentFirst ? [decedentNode, spouseNode] : [spouseNode, decedentNode]);
+        childLeftLinks.push({ fromNodes, isDouble: true, targets: legitimateTargets });
       }
       usedMotherIdx.forEach((mi, k) => {
         const targets = targetsByMother[mi] || [];
@@ -462,8 +496,6 @@
         }
       });
 
-      centerShorterColumn(leftNodes, rightNodes);
-
       const allNodes = [...leftNodes, ...rightNodes];
       return {
         pattern, hasSpouse, hasChildren, hasParents, hasSiblings, isCertified,
@@ -475,9 +507,9 @@
     if (pattern === "parents") {
       const leftCore = state.parents.map((p) => ({
         role: "parent",
-        h: Math.max(70, neededNodeHeight({ addr: p.addr, birth: p.birth, death: p.death, mark: !isCertified && !p.death })),
+        h: Math.max(70, neededNodeHeight({ addr: p.addr, birth: p.birth, death: p.death, mark: !isCertified && !p.death, notes: p.notes, certified: isCertified })),
         label: p.role, name: p.name,
-        birth: p.birth, death: p.death, addr: p.addr,
+        birth: p.birth, death: p.death, addr: p.addr, notes: p.notes || [],
         isApplicant: isCertified ? p.isApplicant : false, isCreator: p.isCreator,
         successorMark: (!isCertified && !p.death) ? (p.isSuccessor ? "相続人" : "相続しない") : ""
       }));
@@ -614,6 +646,8 @@
     return found.value;
   }
 
+  // ページの外周の細い枠。法務局の記載例には、ページの枠線はなく、印刷にも入れない。
+  // （options.frame === true のときだけ描く。画面の用紙の縁は、CSS の影で分かる）
   function drawFrame(svg, w, h) {
     createSvgEl(svg, "rect", {
       x: 2, y: 2, width: w - 4, height: h - 4,
@@ -719,7 +753,11 @@
     });
   }
 
-  function drawNode(svg, node) {
+  // 法定相続情報一覧図の枠: 法務省の見本どおり、申出人の氏名（と「（申出人）」）を四角で囲む
+  function textWidthOf(str, fullPx, halfPx) {
+    return Array.from(String(str)).reduce((sum, ch) => sum + (/[\x00-\x7f]/.test(ch) ? halfPx : fullPx), 0);
+  }
+  function drawNode(svg, node, certified) {
     const x = node.x - node.w / 2;
     const y = node.y - node.h / 2;
 
@@ -729,7 +767,10 @@
     }
 
     createSvgEl(svg, "rect", { x, y, width: node.w, height: node.h, class: "node-rect" });
-    createSvgEl(svg, "text", { x: node.x, y: y + 18, "text-anchor": "middle", class: "text-label" }, node.label);
+    // 法定相続情報一覧図の通常の人物は、続柄を、情報の行のあとに書く（下の certified の分岐）
+    if (!certified || node.isSubstitutedAway) {
+      createSvgEl(svg, "text", { x: node.x, y: y + 18, "text-anchor": "middle", class: "text-label" }, node.label);
+    }
 
     if (node.isSubstitutedAway) {
       if (node.death) {
@@ -740,6 +781,35 @@
 
     let nameText = node.name;
     if (node.isApplicant) nameText += "（申出人）";
+
+    if (certified) {
+      // 法務省の見本の順: 住所・出生・死亡（被相続人は、最後の住所・最後の本籍）→ 続柄 → 氏名（申出人は枠つき）→ 付記
+      const rows = [];
+      if (node.isDecedent) {
+        if (node.addr) rows.push({ cls: "text-info addr", t: "最後の住所 " + node.addr });
+        if (node.honseki) rows.push({ cls: "text-info addr", t: "最後の本籍 " + node.honseki });
+      } else if (node.addr) {
+        rows.push({ cls: "text-info addr", t: "住所 " + node.addr });
+      }
+      if (node.birth) rows.push({ cls: "text-info", t: "出生 " + node.birth });
+      if (node.death) rows.push({ cls: "text-info", t: "死亡 " + node.death });
+      rows.push({ cls: "text-label", t: node.label });
+      rows.push({ cls: "text-name", t: nameText, frame: !!node.isApplicant });
+      (node.notes || []).forEach((t) => rows.push({ cls: "text-info note", t }));
+      // 氏名の行から下は、続柄との間をあけて、少し広くとる（申出人の枠が、続柄の文字に触れないように）
+      const nameIdx = rows.findIndex((r) => r.cls === "text-name");
+      const startY = y + Math.max(10, (node.h - (15 * rows.length + 3)) / 2) + 11;
+      rows.forEach((r, k) => {
+        const by = startY + 15 * k + (k >= nameIdx ? 3 : 0);
+        if (r.frame) {
+          const fw = textWidthOf(r.t, 12.5, 7) + 14;
+          createSvgEl(svg, "rect", { x: node.x - fw / 2, y: by - 13, width: fw, height: 18, class: "applicant-frame" });
+        }
+        createSvgEl(svg, "text", { x: node.x, y: by, "text-anchor": "middle", class: r.cls }, r.t);
+      });
+      return;
+    }
+
     createSvgEl(svg, "text", { x: node.x, y: y + 38, "text-anchor": "middle", class: "text-name" }, nameText);
 
     let infoY = y + 56;
@@ -762,7 +832,12 @@
     if (node.successorMark) {
       const cls = node.successorMark === "相続人" ? "text-info note successor" : "text-info note";
       createSvgEl(svg, "text", { x: node.x, y: infoY, "text-anchor": "middle", class: cls }, "〔" + node.successorMark + "〕");
+      infoY += 15;
     }
+    (node.notes || []).forEach((t) => {
+      createSvgEl(svg, "text", { x: node.x, y: infoY, "text-anchor": "middle", class: "text-info note" }, t);
+      infoY += 15;
+    });
   }
 
   function drawCreatorBlock(svg, creatorTopY, state) {
@@ -813,7 +888,7 @@
 
     svg.setAttribute("viewBox", `0 0 ${canvasW} ${canvasH}`);
 
-    drawFrame(svg, canvasW, canvasH);
+    if (options && options.frame === true) drawFrame(svg, canvasW, canvasH);
     drawTitleHeader(svg, canvasW, state.deceased, options.titleOverride, pageTotal > 1 ? { index: pageIndex, total: pageTotal } : null);
 
     drawLeftLinks(svg, layout.leftLinks);
@@ -827,7 +902,7 @@
     layout.descendantLinks.forEach((link) => {
       drawTrunkAndBranches(svg, link.from, link.targets, null);
     });
-    layout.allNodes.forEach((node) => drawNode(svg, node));
+    layout.allNodes.forEach((node) => drawNode(svg, node, layout.isCertified));
 
     if (pageTotal > 1 && !isFirstPage) {
       const markPoint = { x: layout.leftNodes[0].x + layout.leftNodes[0].w / 2, y: verticalSpanOf(layout.leftNodes).center };
