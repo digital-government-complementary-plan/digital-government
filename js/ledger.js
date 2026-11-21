@@ -107,7 +107,7 @@
   function isSuccessorIn(pattern, person) {
     if (!pattern || !person) return true;
     const v = pattern.successors ? pattern.successors[person.id] : undefined;
-    return v === undefined ? true : !!v;
+    return v === undefined ? !(typeof person.id === "string" && person.id.indexOf("leg_") === 0) : !!v;   // 受遺者（相続人以外）は、選ばれたときだけ取得者
   }
   function deathKindOf(p, deceasedDeath) {
     if (!p || !p.death) return "alive";
@@ -141,6 +141,8 @@
     if (childCount > 0) (data.children || []).forEach((c) => lineUnits(c).forEach((u) => units.push(u)));
     else if (parentCount > 0) (data.parents || []).filter((p) => !p.death).forEach((p) => units.push(p));
     else (data.siblings || []).forEach((s) => lineUnits(s).forEach((u) => units.push(u)));
+    // 遺言で遺贈を受ける人（相続人以外の受遺者）も、そのパターンの取得者になれる
+    if (pattern && pattern.basis === "izo" && data.will && data.will.exists) (data.will.legatees || []).forEach((l) => units.push(l));
     return units.filter((u) => isSuccessorIn(pattern, u));
   }
 

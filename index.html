@@ -59,33 +59,33 @@
 <div id="app">
   <!-- タイトルの横に、保存・読込みのボタンと、ダークモードのボタンを並べる -->
   <header class="app-header">
-    <h1>法定相続情報一覧図作れるかもプログラム</h1>
+    <h1 class="logo"><svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><defs><linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="40" height="40" rx="10" fill="url(#logoGrad)"/><g stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"><path d="M20 14v5M9 19h22M9 19v6M20 19v6M31 19v6"/></g><g fill="#fff"><rect x="14" y="7" width="12" height="7" rx="2"/><rect x="4.5" y="25" width="9" height="7" rx="2"/><rect x="15.5" y="25" width="9" height="7" rx="2"/><rect x="26.5" y="25" width="9" height="7" rx="2"/></g></svg><span class="logo-text"><span class="logo-main">法定相続情報一覧図</span><span class="logo-sub">作れるかもプログラム</span></span></h1>
     <div class="header-actions no-print">
-      <button type="button" class="btn btn-outline btn-sm" @click="saveToFile">💾 入力内容を保存</button>
-      <button type="button" class="btn btn-outline btn-sm" @click="triggerLoadFile">📂 保存した内容を読込み</button>
+      <button type="button" class="icon-btn" @click="saveToFile" title="入力内容を保存" aria-label="入力内容を保存"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3.5h11.5l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M8 3.5v5h7.5v-5"/><rect x="7" y="13" width="10" height="7.5" rx="1"/></svg></button>
+      <button type="button" class="icon-btn" @click="triggerLoadFile" title="保存した内容を読み込み" aria-label="保存した内容を読み込み"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6.5a2 2 0 0 1 2-2h4.2l2 2.5H19a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
       <input id="load-file-input" type="file" accept="application/json,.json" style="display:none" @change="onLoadFileSelected">
-      <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" @click="toggleTheme">🌙 ダークモード</button>
+      <button type="button" id="theme-toggle-btn" class="icon-btn theme-toggle-btn" @click="toggleTheme" title="ダークモード" aria-label="ダークモード"></button>
     </div>
   </header>
 
   <!-- 画面上部に固定されるナビ。入力画面と各書類を、戻らずに切り替える -->
   <nav class="nav-bar">
-    <!-- 被相続人と相続パターンの選択（上部に常に表示） -->
+    <!-- 被相続人（追加は、プルダウンの最後の項目）・相続パターンの選択・管理・「？」（上部に常に表示） -->
     <div class="nav-row case-row">
       <span class="case-box">
         <select class="nav-select" :value="activeCaseId" @change="onCaseSelect($event.target.value, $event)" aria-label="被相続人">
           <option v-for="c in cases" :key="c.id" :value="c.id">{{ caseLabel(c) }}</option>
+          <option value="__add_case__">＋ 被相続人を追加…</option>
         </select>
-        <button type="button" class="case-add-btn" @click="requestAddCase">追加</button>
         <button v-if="cases.length > 1" type="button" class="case-del" @click="removeCase(activeCaseId)" title="いま開いている被相続人の手続（入力内容）を削除します">削除</button>
       </span>
-      <button type="button" class="tips-btn tips-sym" @click="openTips" title="注意書き" aria-label="注意書きを開く">ℹ</button>
       <label v-if="multiPattern" class="sel-label">相続パターン
-        <select class="nav-select" :value="activePatternId" @change="onPatternSelect($event.target.value, $event)">
+        <select class="nav-select" :value="activePatternId" @change="onPatternSelect($event.target.value, $event)" aria-label="相続パターン">
           <option v-for="pt in successorPatterns" :key="pt.id" :value="pt.id">{{ pt.name }}</option>
-          <option value="__new__">＋ 新しいパターンを追加</option>
         </select>
       </label>
+      <button type="button" class="manage-btn" @click="openManage()" title="相続パターンの登録・編集、個体と履歴の管理">管理</button>
+      <button type="button" class="help-btn help-top" @click="openTips()" title="使い方・解説" aria-label="使い方・解説を開く">？</button>
     </div>
     <!-- 書類の表示（入力欄へは「← 入力欄に戻る」ボタン、またはブラウザの戻るボタン） -->
     <div class="nav-row case-row">
@@ -100,22 +100,37 @@
           <option v-if="docEnabled.kyogisho" value="kyogisho">遺産分割協議書</option>
           <option v-if="docEnabled.toki" value="touki">登記申請書</option>
           <option v-if="docEnabled.toukiIninjo" value="toukiIninjo">　└ 委任状（登記申請）</option>
-          <option v-if="docEnabled.haigusha" value="haigusha">配偶者居住権設定の登記申請書（オプション）</option>
+          <option v-if="docEnabled.haigusha" value="haigusha">配偶者居住権設定の登記申請書</option>
 <option v-if="docEnabled.jusho" value="jusho">　└ 住所変更（更正）登記申請書</option>
+          <option v-if="docEnabled.hozon" value="hozon">　└ 所有権保存登記申請書（表題登記だけの建物）</option>
+            <option v-if="docEnabled.decReg" value="decreg">　└ 被相続人名義の住所・氏名の変更（更正）登記申請書</option>
         </select>
       </label>
     </div>
     <!-- 入力欄のタブ（入力画面のときだけ） -->
-    <div v-if="currentView === 'input'" class="nav-row input-tabs">
-      <span class="case-label">入力</span>
-      <button v-for="t in inputTabs" :key="t.id" class="nav-tab" :class="{ active: activeInputTab === t.id }" @click="inputTab = t.id">{{ t.label }}</button>
+    <div v-if="currentView === 'input'" class="nav-row input-tabs" role="tablist">
+      <button v-for="t in inputTabs" :key="t.id" type="button" role="tab" class="nav-tab" :class="{ active: activeInputTab === t.id, 'icon-tab': !!t.icon }" :aria-selected="activeInputTab === t.id" :title="t.label" :aria-label="t.label" @click="inputTab = t.id">
+        <svg v-if="t.icon === 'doc'" class="ico tab-ico" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2.5h8l4.5 4.5V21a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M14 2.5V7h4.5"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/></svg>
+        <svg v-else-if="t.icon === 'person'" class="ico tab-ico" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></svg>
+        <template v-else>{{ t.label }}</template>
+      </button>
     </div>
   </nav>
 
   <div class="container">
     <!-- 入力画面 -->
-    <div v-if="currentView === 'input'" class="view">
-      <h2>相続情報入力</h2>
+    <div v-if="currentView === 'input'" class="view view-input">
+      <h2 class="view-title">{{ activeTabTitle }}</h2>
+      <!-- 入力欄の色分け（デモの書き換え忘れを防ぐ）。画面だけの表示で、書類には関係しない -->
+      <div class="mark-legend no-print">
+        <template v-if="marksOn">
+          <span class="mark-legend-label">欄の色：</span>
+          <span v-if="marksDemo" class="fm-chip fm-chip-demo">デモのまま</span>
+          <span v-if="marksDemo" class="fm-chip fm-chip-edited">書き換え済み</span>
+          <span class="fm-chip fm-chip-empty">未入力（必須）</span>
+        </template>
+        <button type="button" class="mark-toggle" @click="toggleMarks">{{ marksOn ? '色分けをやめる' : '欄の色分けを表示する' }}</button>
+      </div>
 
       <div v-if="activeInputTab === 'family'" class="toolbar">
         <button class="btn btn-primary" @click="showDemoSelector = !showDemoSelector">デモを表示</button>
@@ -198,6 +213,7 @@
               <span class="person-item-role">{{ spouse.role || '（配偶者）' }}</span>
               <input type="text" class="person-item-name-input" v-model="spouse.name" placeholder="氏名を入力" aria-label="氏名" @click.stop>
               <label class="chk dead-check" @click.stop><input type="checkbox" :checked="!!spouse.death" @change="toggleDead(spouse, $event)"><span>死亡</span></label>
+              <label class="chk spouse-right-check" @click.stop :title="spouseCanHaveRight ? '配偶者居住権設定の登記申請書を作ります（建物と存続期間は「相続財産」タブ）' : '配偶者が生存していることが前提です（配偶者を入力し、死亡のチェックを外してください）'"><input type="checkbox" v-model="docs.haigusha" :disabled="!spouseCanHaveRight"><span>配偶者居住権</span></label>
               <div class="person-item-badges">
                 <span v-if="docEnabled.ichiranzu && spouse.isApplicant" class="badge badge-applicant">申出人</span>
                 <span v-if="docEnabled.ichiranzu && spouse.isCreator" class="badge badge-applicant">作成者</span>
@@ -519,7 +535,7 @@
             <template v-if="m.need">
               <div class="reg-card-title" style="margin-top:6px;">手続の進め方（済んだら、チェックを入れます）</div>
               <label v-for="(st, si) in m.steps" :key="st.key" class="chk" style="display:block; margin:3px 0; font-size:13px;">
-                <input type="checkbox" :checked="st.done" @change="toggleChecklist(st.key)"> {{ si + 1 }}. {{ st.text }}<span class="ledger-auto">　{{ st.note }}</span>
+                <input type="checkbox" :checked="st.done" @change="toggleChecklist(st.key)"><span>{{ si + 1 }}. {{ st.text }}<span class="ledger-auto">　{{ st.note }}</span></span>
               </label>
               <details style="margin-top:6px;">
                 <summary style="cursor:pointer; font-size:13px;">申立書に書く内容（記載のメモ）を表示</summary>
@@ -528,7 +544,7 @@
               </details>
             </template>
           </div>
-          <div class="reg-note">特別代理人の権限は、審判で認められた<strong>特定の遺産分割協議</strong>に限られます。選任後は、案と違う内容の協議はできません。詳しい要件と手続は、「手続の手引き」タブの「7.」を見てください。</div>
+          <div class="reg-note">特別代理人の権限は、審判で認められた<strong>特定の遺産分割協議</strong>に限られます。選任後は、案と違う内容の協議はできません。詳しい要件と手続は、上部の「？」の「手続の手引き」の「7.」を見てください。</div>
         </div>
         <div v-for="h in kyogishoSigners" :key="h.id" class="reg-card">
           <div class="reg-card-title">{{ h.role }} {{ h.name || '未入力' }}（生年月日：{{ h.birth || '未入力' }}）</div>
@@ -611,79 +627,142 @@
             <label for="doc-toki">登記申請書 <span v-if="docs.toki" class="doc-count">{{ docCounts.toki }}通（申請人の組み合わせ × 管轄登記所ごと）</span></label>
           </div>
           <div class="checkbox-group">
-            <input id="doc-haigusha" type="checkbox" v-model="docs.haigusha">
-            <label for="doc-haigusha">配偶者居住権設定の登記申請書（オプション） <span v-if="docs.haigusha" class="doc-count">{{ docCounts.haigusha }}通（配偶者居住権を設定する建物ごと）</span></label>
+            <input id="doc-haigusha" type="checkbox" v-model="docs.haigusha" :disabled="!spouseCanHaveRight">
+            <label for="doc-haigusha">配偶者居住権設定の登記申請書 <span v-if="!spouseCanHaveRight" class="reg-note">（配偶者が生存していることが前提です。「被相続人・相続人」タブの配偶者欄で、配偶者を入力してください）</span><span v-if="docs.haigusha" class="doc-count">{{ docCounts.haigusha > 0 ? docCounts.haigusha + '通（下で選んだ建物。条件の同じ建物は1通にまとめます）' : '（下で建物を選ぶと、通数が決まります）' }}</span></label>
           </div>
-          <div v-if="docs.haigusha" class="reg-note doc-tree-child">配偶者が住み続ける権利の登記です。<strong>相続登記とは別の書類</strong>で、相続登記と同時に（連件で）申請することも、相続登記が済んでから別に申請することもできます。「相続財産」タブの建物で、「配偶者居住権を設定する」を選び、存続期間などを入力してください（登記申請書と、登記原因証明情報の2枚が出ます）。</div>
+          <div v-if="docs.haigusha" class="doc-tree-child haigusha-picker">
+            <div class="reg-note">配偶者が住み続ける権利の登記です。<strong>相続登記とは別の書類</strong>で、相続登記と同時に（連件で）申請することも、相続登記が済んでから別に申請することもできます。配偶者居住権を設定する建物を選び、存続期間などは、「相続財産」タブの建物で入力してください（登記申請書と、登記原因証明情報の2枚が出ます）。<span class="tip-target tips-mark qmark" role="button" tabindex="0" data-tip="haigusha_multi" title="複数の建物・附属建物について" @click.stop="openTipKey('haigusha_multi')" @keydown.enter="openTipKey('haigusha_multi')">？</span></div>
+            <div v-if="haigushaBuildings.length === 0" class="reg-note reg-warn">建物（区分建物を含む）が、入力されていません。<button type="button" class="btn btn-outline btn-sm" @click="inputTab = 'assets'">「相続財産」タブで建物を追加する</button></div>
+            <label v-for="b in haigushaBuildings" :key="b.id" class="chk haigusha-pick"><input type="checkbox" v-model="b.spouseRight.enabled"><span>{{ assetKindLabel(b) }}　{{ b.location || '（所在未入力）' }} {{ b.lotNo }}</span></label>
+            <label v-if="haigushaBuildings.length > 1" class="chk haigusha-pick"><input type="checkbox" v-model="docs.haigushaCombine"><span>同じ条件（登記所・原因・存続期間・特約・所有者）の建物は、1通の登記申請書にまとめる</span></label>
+          </div>
           <div v-if="docs.toki" class="doc-tree-child">
+            <div v-if="inputTabs.some(t => t.id === 'will')" class="reg-note">遺言がある場合は、「遺言」タブで入力します（遺言のとおりに取得する財産は、遺産分割協議書に載らず、登記申請書は、遺言の場合の形になります）。</div>
             <div v-if="registration.agent.enabled" class="checkbox-group">
               <input id="doc-toukiininjo" type="checkbox" v-model="docs.toukiIninjo">
               <label for="doc-toukiininjo">委任状（登記申請を代理人に依頼する場合。委任者は申請人） <span v-if="docs.toukiIninjo" class="doc-count">{{ docCounts.toukiIninjo }}通</span></label>
             </div>
-            <div v-else class="reg-note">登記申請を司法書士などに依頼する場合は、下の「登記申請書の情報」で代理人を設定すると、委任状も作成できます。</div>
+            <div v-else class="reg-note">登記申請を司法書士などに依頼する場合は、「申請情報」タブの「登記申請書」で代理人を設定すると、委任状も作成できます。</div>
             <div class="checkbox-group">
               <input id="doc-jusho" type="checkbox" v-model="docs.jusho">
               <label for="doc-jusho">共有者である相続人の住所変更（更正）登記申請書 <span v-if="docs.jusho" class="doc-count">{{ docCounts.jusho }}通</span></label>
             </div>
             <div v-if="docs.jusho" class="reg-note">被相続人と共有していた不動産に、すでに共有者として登記されている相続人がいて、その住所が登記簿と違うときに、相続登記の前に、続けて申請します。住所変更か住所更正かは、相続人ごとに選べます。</div>
+            <div class="checkbox-group">
+              <input id="doc-decreg" type="checkbox" v-model="docs.decReg">
+              <label for="doc-decreg">被相続人名義の住所・氏名の変更（更正）登記申請書 <span v-if="docs.decReg" class="doc-count">{{ docCounts.decReg }}通</span></label>
+            </div>
+            <div v-if="decRegSummary.required > 0 && !docs.decReg" class="reg-note reg-warn">⚠ 遺贈の登記で、登記簿の被相続人の住所・氏名が最後のものと違う不動産が、{{ decRegSummary.required }}件あります。遺贈では、先に、被相続人名義の変更（更正）登記が必要です。上のチェックを入れてください。</div>
+            <div v-if="docs.decReg" class="reg-note">登記簿に載っている被相続人の住所・氏名が、亡くなった時の住所・氏名と違う不動産について、遺贈や相続の登記の前に、続けて申請します。違いは、「相続財産」タブの各不動産に、登記簿の住所・氏名を入力すると判定されます。<strong>相続登記では、この登記を省略できます</strong>（同一人であることを示す書類を添付します）。遺贈の登記では、先に必要です。</div>
+            <div class="checkbox-group">
+              <input id="doc-hozon" type="checkbox" v-model="docs.hozon">
+              <label for="doc-hozon">所有権保存登記申請書（表題登記だけの建物） <span v-if="docs.hozon" class="doc-count">{{ docCounts.hozon }}通</span></label>
+            </div>
+            <div v-if="docs.hozon" class="reg-note">建物に所有権の登記がないと、相続登記はできません。「相続財産」タブで、その建物の「所有権の登記」を「表題登記だけ」にすると、作られます。名義（相続人か被相続人か）と、課税価格・登録免許税額を空欄にするかは、「申請情報」タブの「所有権保存」で選びます。</div>
           </div>
         </div>
       </div>
 
       </div>
-      <div v-show="activeInputTab === 'pattern'">
-      <div v-if="usesPatterns">
-        <div class="section pattern-panel">
-          <div v-if="multiPattern" style="overflow-x:auto;">
-            <table class="alloc-table pattern-table">
-              <tr><th>パターン</th><th>相続する人（権利承継者）</th><th v-if="needShares">相続する財産</th><th>作成書類</th><th></th></tr>
-              <tr v-for="pt in successorPatterns" :key="pt.id" :class="{ 'pattern-active': pt.id === activePatternId }">
-                <td><strong>{{ pt.name }}</strong></td>
-                <td>{{ patternHeirsText(pt) }}</td>
-                <td v-if="needShares">{{ patternAssetsText(pt) }}</td>
-                <td>{{ patternDocsText(pt) }}</td>
-                <td><button class="btn btn-outline btn-sm" :disabled="pt.id === activePatternId" @click="activePatternId = pt.id">{{ pt.id === activePatternId ? '編集中' : '編集' }}</button></td>
-              </tr>
-            </table>
-          </div>
-          <div class="reg-card" style="margin-top:10px;">
-            <div class="reg-card-title" style="display:flex; justify-content:space-between; align-items:center;">
-              <span>{{ multiPattern ? '編集中のパターン：' + activePattern.name : '相続する人' }}</span>
-              <span v-if="multiPattern">
-                <button class="btn btn-primary btn-sm" @click="addPattern">＋ パターンを追加</button>
-                <button class="btn btn-outline btn-sm" @click="duplicatePattern">複製</button>
-                <button class="btn btn-danger btn-sm" :disabled="successorPatterns.length <= 1" @click="removePattern">削除</button>
-              </span>
-            </div>
-            <div v-if="multiPattern" class="form-group"><label>パターン名</label><input type="text" v-model="activePattern.name" placeholder="例：パターン1（長男が相続）"></div>
-            <div class="form-group">
-              <label>相続する人（権利承継者）にチェック</label>
-              <div class="heir-tree">
-                <div v-for="r in patternRows(activePattern)" :key="r.p.id" class="heir-row" :style="{ marginLeft: r.depth * 24 + 'px' }">
-                  <label class="chk heir-check">
-                    <input type="checkbox" :checked="r.selected" @change="setSucc(r.p, $event.target.checked)">
-                    <span><span v-if="r.dead">亡 </span>{{ r.p.role }} {{ r.p.name || '未入力' }}<span class="heir-check-word">　← 相続する</span><span v-if="r.dead" class="reg-note">（{{ r.p.death }}死亡・数次相続：この方の分を、下の相続人が承継）</span></span>
-                  </label>
-                  <input v-if="needShares && r.showShare" type="text" class="share-input" :value="getShare(activePattern, r.p)" @input="setShare(activePattern, r.p, $event.target.value)" placeholder="例：1/2、2分の1" aria-label="取得割合">
-                  <span v-if="needShares && r.showShare && shareInterpret(getShare(activePattern, r.p))" class="share-interp" :class="{ 'reg-warn': !parseShare(getShare(activePattern, r.p)) }">{{ shareInterpret(getShare(activePattern, r.p)) }}</span>
-                </div>
-                <span v-if="patternRows(activePattern).length === 0" class="reg-note">相続人が入力されていません。</span>
-              </div>
-            </div>
-            <div v-for="w in patternWarnings(activePattern)" :key="w" class="reg-note reg-warn">⚠ {{ w }}</div>
-            <template v-if="needShares && sharesStatus(activePattern).needed">
-              <div class="reg-note">共有で相続する場合の取得割合です。同じ親をもつ相続人どうしで、合計が1になるように入力します（数次相続では、亡くなった方の分を承継する相続人どうしで別に入力します）。被相続人が共有持分だけを持っていた不動産では、被相続人の持分をこの割合で分けた持分が登記申請書に記載されます。</div>
-              <div class="reg-note" :class="{ 'reg-warn': !sharesStatus(activePattern).ok }">
-                <template v-if="sharesStatus(activePattern).ok">✓ 取得割合の合計は 1 です。</template>
-                <template v-else>⚠ 取得割合の合計が 1 になっていません（現在：{{ sharesStatus(activePattern).total }}{{ sharesStatus(activePattern).missing ? '、未入力・不正な入力が' + sharesStatus(activePattern).missing + '件' : '' }}）。</template>
-                <button class="btn btn-outline btn-sm" style="margin-left:8px;" @click="splitEqually(activePattern)">均等に分ける</button>
-                <button v-if="canFillLegal(activePattern)" class="btn btn-outline btn-sm" style="margin-left:4px;" @click="fillLegalShares(activePattern)">法定相続分で入力</button>
-              </div>
-            </template>
-            <div v-if="needShares" class="reg-note">相続する財産は、「相続財産」タブで、どのパターンで相続するかを選びます。</div>
-            <div v-else-if="multiPattern" class="reg-note">相続関係説明図は、パターンごとに1通ずつ作られます（相続する人の組み合わせが同じパターンは、1通にまとまります）。</div>
-          </div>
+      <div v-show="activeInputTab === 'will'">
+      <!-- 遺言（遺言書の種類・日付・検認・遺言執行者・相続人以外の受遺者）。取得者と財産の対応は、相続パターン（管理）で入力する -->
+      <div class="section">
+        <div class="section-title">遺言</div>
+        <div class="checkbox-group">
+          <input id="will-exists" type="checkbox" v-model="will.exists">
+          <label for="will-exists">被相続人の遺言書がある</label>
         </div>
+        <div v-if="!will.exists" class="reg-note">遺言書がないときは、このタブの入力は要りません（法定相続分どおり、または、遺産分割協議で、財産を分けます）。</div>
+        <template v-else>
+          <div class="form-row">
+            <div class="form-group">
+              <label>遺言書の種類</label>
+              <select v-model="will.kind"><option v-for="o in willKindOptions" :key="o.id" :value="o.id">{{ o.label }}</option></select>
+            </div>
+            <div class="form-group">
+              <label>遺言書の日付</label>
+              <era-date :model-value="will.date" kind="death" @update:modelValue="will.date = $event"></era-date>
+            </div>
+          </div>
+          <div v-if="willNeedsKenin()" class="form-row">
+            <div class="form-group">
+              <label>家庭裁判所の検認が済んだ日（検認済証明書の日付）</label>
+              <era-date :model-value="will.keninDate" kind="death" @update:modelValue="will.keninDate = $event"></era-date>
+            </div>
+          </div>
+          <div v-else class="reg-note">この種類の遺言書は、家庭裁判所の検認が<strong>要りません</strong>。</div>
+          <div class="reg-card">
+            <div class="checkbox-group">
+              <input id="will-exec" type="checkbox" v-model="will.executor.enabled">
+              <label for="will-exec">遺言執行者がいる</label>
+            </div>
+            <template v-if="will.executor.enabled">
+              <div class="form-group">
+                <label>遺言執行者の選ばれ方</label>
+                <select v-model="will.executor.via"><option value="designated">遺言で指定されていた</option><option value="appointed">家庭裁判所が選任した</option></select>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>遺言執行者の住所</label><address-input v-model="will.executor.address"></address-input></div>
+                <div class="form-group"><label>遺言執行者の氏名</label><input type="text" v-model="will.executor.name"></div>
+              </div>
+              <div class="form-group">
+                <label>「相続させる」旨の遺言の相続登記を、申請する人</label>
+                <select v-model="will.executor.filing">
+                  <option value="heir">取得する相続人（本人、または、委任を受けた司法書士など）</option>
+                  <option value="executor">遺言執行者（法定代理人として）</option>
+                </select>
+              </div>
+              <div class="checkbox-group">
+                <input id="will-exec-nopower" type="checkbox" v-model="will.executor.noPower">
+                <label for="will-exec-nopower">遺言に、遺言執行者の権限を制限する定め（登記の申請をさせない旨など）がある</label>
+              </div>
+              <div v-if="will.executor.filing === 'executor' && executorInfo.before" class="reg-note reg-warn">⚠ 遺言書の日付が令和元年7月1日より前なので、遺言執行者は、「相続させる」旨の遺言の相続登記を申請できません。取得する相続人が申請します。</div>
+              <div v-else-if="will.executor.filing === 'executor' && executorInfo.noPower" class="reg-note reg-warn">⚠ 遺言に権限を制限する定めがあるので、遺言執行者が申請できるかは、遺言の文言によります。</div>
+              <div v-else-if="will.executor.filing === 'executor' && executorInfo.unknownDate" class="reg-note reg-warn">⚠ 遺言書の日付を入力してください。令和元年7月1日より前の遺言では、遺言執行者は申請できません。</div>
+            </template>
+            <div class="reg-note">遺言執行者は、遺言の内容を実現するための<strong>一切の行為</strong>をする権利義務があります。遺贈の登記では、遺言執行者が登記の義務者になります（遺言執行者がいると、遺贈の履行は、遺言執行者だけができます）。「相続させる」旨の遺言（令和元年7月1日以後の遺言）では、取得する相続人も、遺言執行者も、相続登記を単独で申請できます。 <button type="button" class="note-q" title="遺言執行者の権限の解説を開く" aria-label="遺言執行者の権限の解説を開く" @click="openGuide('guide2', 'executor')">？</button></div>
+          </div>
+          <div class="reg-card">
+            <div class="reg-card-title">相続人以外の受遺者（遺言で財産を受け取る人）</div>
+            <div class="reg-note">友人・内縁の配偶者・法人など、<strong>相続人でない人</strong>に遺贈するときに入力します。相続人が遺贈を受けるときは、入力は要りません。入力した人は、上部の「管理」の相続パターンで、「取得の根拠」を遺贈にして、取得者に選びます。</div>
+            <div v-for="(l, li) in will.legatees" :key="l.id" class="reg-card">
+              <div class="reg-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                <span>{{ l.kind === 'corp' ? '法人' : '個人' }}の受遺者 {{ li + 1 }}　{{ l.name || '（未入力）' }}</span>
+                <button type="button" class="btn btn-danger btn-sm" @click="removeLegatee(li)">削除</button>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>{{ l.kind === 'corp' ? '法人の名称' : '氏名' }}</label><input type="text" v-model="l.name"></div>
+                <div v-if="l.kind === 'person'" class="form-group"><label>生年月日</label><era-date :model-value="l.birth" kind="birth" @update:modelValue="l.birth = $event"></era-date></div>
+              </div>
+              <div class="form-group"><label>{{ l.kind === 'corp' ? '主たる事務所（本店）の所在' : '住所' }}</label><address-input v-model="l.addr"></address-input></div>
+              <div v-if="l.kind === 'corp'" class="form-row">
+                <div class="form-group"><label>代表者の役職・氏名</label><input type="text" v-model="l.rep" placeholder="代表理事　〇〇〇〇"></div>
+                <div class="form-group"><label>会社法人等番号（分かるとき。書くと、資格証明情報を省略できます）</label><input type="text" v-model="l.corpNo"></div>
+              </div>
+            </div>
+            <div class="form-row" style="gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" @click="addLegatee('person')">＋ 個人の受遺者を追加</button>
+              <button type="button" class="btn btn-outline btn-sm" @click="addLegatee('corp')">＋ 法人の受遺者を追加</button>
+            </div>
+          </div>
+          <div class="reg-card">
+            <div class="reg-card-title">遺言の内容（誰が、どの財産を取得するか）</div>
+            <div class="reg-note">上部の「管理」の相続パターンで、「取得の根拠」を遺言（「相続させる」旨の遺言、または遺贈）にして、取得する人を選びます。財産ごとの割り当ては、「相続財産」タブで選びます。</div>
+            <div style="margin:6px 0;"><button type="button" class="btn btn-primary btn-sm" @click="openManage('pattern')">相続パターンを入力する（管理を開く）</button></div>
+            <div v-if="willPatterns.length > 0" style="overflow-x:auto;">
+              <table class="alloc-table">
+                <tr><th>相続パターン</th><th>取得の根拠</th><th>取得する人</th><th>財産</th></tr>
+                <tr v-for="pt in willPatterns" :key="pt.id">
+                  <td>{{ pt.name }}</td>
+                  <td>{{ patternBasis(pt) === 'izo' ? '遺贈' : '「相続させる」旨の遺言' }}</td>
+                  <td>{{ patternHeirsText(pt) }}</td>
+                  <td>{{ patternAssetsText(pt) }}</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+          <div v-for="(w, wi) in willWarnings" :key="wi" class="reg-note" :class="{ 'reg-warn': w.level === 'warn' }">{{ w.level === 'warn' ? '⚠ ' : '' }}{{ w.text }}</div>
+        </template>
       </div>
       </div>
       <div v-show="activeInputTab === 'assets'">
@@ -855,16 +934,27 @@
             </div>
             <div v-if="pr.kind === 'building' || pr.kind === 'unit'" class="reg-card spouse-right">
               <div class="checkbox-group">
-                <input type="checkbox" v-model="pr.spouseRight.enabled" @change="pr.spouseRight.enabled && (docs.haigusha = true)">
-                <label>配偶者居住権を設定する（オプション。配偶者が、相続のあとも、この建物に住み続けられる権利）</label>
+                <input type="checkbox" v-model="pr.spouseRight.enabled" :disabled="!spouseCanHaveRight" @change="pr.spouseRight.enabled && (docs.haigusha = true)">
+                <label>配偶者居住権を設定する（配偶者が、相続のあとも、この建物に住み続けられる権利）<span class="tip-target tips-mark qmark" role="button" tabindex="0" data-tip="haigusha_resided" title="居住していたことについて" @click.stop="openTipKey('haigusha_resided')" @keydown.enter="openTipKey('haigusha_resided')">？</span></label>
               </div>
               <template v-if="pr.spouseRight.enabled">
                 <div class="form-row">
+                  <div class="form-group"><label>登記の原因<span class="tip-target tips-mark qmark" role="button" tabindex="0" data-tip="haigusha_cause" title="登記の原因の種類について" @click.stop="openTipKey('haigusha_cause')" @keydown.enter="openTipKey('haigusha_cause')">？</span></label>
+                    <select v-model="pr.spouseRight.cause">
+                      <option value="bunkatsu">遺産分割</option>
+                      <option value="izo">遺贈</option>
+                      <option value="shiin">死因贈与</option>
+                      <option value="karitoki">始期付仮登記（贈与の契約。贈与者が亡くなる前）</option>
+                    </select></div>
                   <div class="form-group"><label>存続期間</label>
                     <select v-model="pr.spouseRight.term"><option value="life">配偶者の終身の間（原則）</option><option value="years">年数を決める</option></select></div>
                   <div v-if="pr.spouseRight.term === 'years'" class="form-group"><label>年数</label><input type="text" v-model="pr.spouseRight.years" placeholder="例：10"></div>
-                  <div class="form-group"><label>登記の原因の日（遺産分割協議が成立した日。未入力なら、協議書の日付）</label>
+                </div>
+                <div class="form-row">
+                  <div v-if="pr.spouseRight.cause !== 'karitoki'" class="form-group"><label>登記の原因の日（{{ HAIGUSHA_CAUSES[pr.spouseRight.cause || 'bunkatsu'].dateLabel }}）</label>
                     <era-date :model-value="pr.spouseRight.causeDate" kind="death" @update:modelValue="pr.spouseRight.causeDate = $event"></era-date></div>
+                  <div v-if="pr.spouseRight.cause === 'izo' || pr.spouseRight.cause === 'shiin' || pr.spouseRight.cause === 'karitoki'" class="form-group"><label>{{ pr.spouseRight.cause === 'izo' ? '遺言書の日付' : '贈与契約の日' }}</label>
+                    <era-date :model-value="pr.spouseRight.contractDate" kind="death" @update:modelValue="pr.spouseRight.contractDate = $event"></era-date></div>
                 </div>
                 <div class="form-group"><label>登記の申請の方法</label>
                   <select v-model="pr.spouseRight.timing">
@@ -872,7 +962,6 @@
                     <option value="same">相続登記と同時に（連件で）申請する</option>
                   </select></div>
                 <div class="checkbox-group"><input type="checkbox" v-model="pr.spouseRight.special"><label>第三者に、居住建物の使用・収益をさせることができる旨の特約を付ける（登記します）</label></div>
-                <div class="checkbox-group"><input type="checkbox" v-model="pr.spouseRight.resided"><label>配偶者は、相続開始の時に、この建物に居住していた</label></div>
                 <div v-for="w in haigushaInfoOf(pr).warnings" :key="w" class="reg-note reg-warn">⚠ {{ w }}</div>
                 <div class="reg-note">配偶者居住権は、<strong>建物だけ</strong>の権利です（土地は含みません）。登記をしないと、第三者に対抗できません。所有者が被相続人名義のままのときは、<strong>先に、相続登記</strong>が必要です。相続登記と切り離して申請するときは、相続登記が済んで、所有者の登記識別情報が通知されてからになります。書類は、「配偶者居住権設定の登記申請書」で作れます。</div>
               </template>
@@ -885,6 +974,16 @@
                 <input v-if="coOwnerEntry(pr, c.id)" type="text" class="coowner-rank" :value="coOwnerEntry(pr, c.id).rank" @input="setCoOwnerRank(pr, c.id, $event.target.value)" placeholder="順位番号（例：2）" aria-label="順位番号">
               </div>
             </div>
+            <div v-if="docEnabled.toki" class="reg-card decreg-card">
+              <div class="reg-card-title">登記簿に載っている被相続人の住所・氏名（違うときだけ入力） <button type="button" class="note-q" title="被相続人名義の住所・氏名の変更登記の解説を開く" aria-label="被相続人名義の住所・氏名の変更登記の解説を開く" @click="openGuide('guide2', 'decreg')">？</button></div>
+              <div class="reg-note">登記事項証明書の「所有者」欄の住所・氏名が、被相続人の最後の住所・現在の氏名と<strong>同じなら、空欄</strong>で構いません。違うときに入力すると、変更（更正）登記が要るかを判定します。</div>
+              <div class="form-group"><label>登記簿の住所</label><address-input v-model="pr.decReg.addr"></address-input></div>
+              <div class="form-row">
+                <div class="form-group"><label>登記簿の氏名</label><input type="text" v-model="pr.decReg.name"></div>
+                <div class="form-group"><label>甲区の順位番号（変更・更正の登記をするとき）</label><input type="text" v-model="pr.decReg.rank" placeholder="例：1"></div>
+              </div>
+              <div v-if="decRegMessage(pr)" class="reg-note" :class="{ 'reg-warn': decRegMessage(pr).level === 'warn' }">{{ decRegMessage(pr).level === 'warn' ? '⚠ ' : (decRegMessage(pr).level === 'ok' ? '○ ' : 'ℹ ') }}{{ decRegMessage(pr).text }}</div>
+            </div>
             <div class="form-row">
               <div class="form-group"><label>不動産番号（任意）</label><input type="text" v-model="pr.number"></div>
               <div class="form-group">
@@ -892,6 +991,34 @@
                 <input type="text" v-model="pr.assessedValue" placeholder="例：12,345,678">
               </div>
             </div>
+            <div v-if="pr.kind === 'land' || pr.kind === 'building'" class="form-group">
+              <label>価額の出どころ</label>
+              <select v-model="pr.valueSource" @change="syncAuthorized(pr)">
+                <option value="assessed">固定資産評価証明書に価格が載っている</option>
+                <option value="authorized">価格が載っていない（非課税の土地・評価額のない建物）</option>
+              </select>
+            </div>
+            <div v-if="docEnabled.toki && (pr.kind === 'building' || pr.kind === 'unit')" class="form-group">
+              <label>所有権の登記</label>
+              <select :value="isHozon(pr) ? 'hozon' : 'done'" @change="setHozon(pr, $event.target.value === 'hozon')">
+                <option value="done">登記されている（相続登記をする）</option>
+                <option value="hozon">表題登記だけ（先に、所有権保存登記が必要）</option>
+              </select>
+              <div v-if="isHozon(pr) && !docs.hozon" class="reg-note reg-warn">⚠ 「作成する書類」で、所有権保存登記申請書にチェックを入れてください。</div>
+            </div>
+            <div v-if="pr.valueSource === 'authorized'" class="reg-note">固定資産課税台帳に価格がない不動産の価額は、登記官が認定します。<strong>管轄の登記所に確認してください</strong>。{{ pr.kind === 'land' ? '非課税の土地（私道・墓地など）は、登記所が認定した価額を、下の欄に入力してください。' : '建物は、法務局が公表する「新築建物課税標準価格認定基準表」の1平方メートルあたりの単価 × 床面積 × 経年減価補正率（経過年数1年以上のとき）で算出する取扱いです。表は法務局ごとに違うので、下は目安です。' }}</div>
+            <template v-if="pr.valueSource === 'authorized' && pr.kind === 'building'">
+              <div class="form-row">
+                <div class="form-group"><label>構造</label><select v-model="pr.nin.structure" @change="syncAuthorized(pr)"><option value="wood">木造</option><option value="nonwood">木造以外（鉄骨・鉄筋コンクリートなど）</option></select></div>
+                <div class="form-group"><label>床面積の合計（平方メートル）</label><input type="text" v-model="pr.nin.floor" @input="syncAuthorized(pr)" placeholder="例：98.12"></div>
+                <div class="form-group"><label>基準表の1平方メートルの単価（円）</label><input type="text" v-model="pr.nin.unit" @input="syncAuthorized(pr)" placeholder="例：99,000"></div>
+              </div>
+              <div class="form-row">
+                <div class="form-group"><label>新築からの経過年数（1年未満は0）</label><input type="text" v-model="pr.nin.years" @input="syncAuthorized(pr)" placeholder="例：5"></div>
+                <div class="form-group"><label>経年減価補正率（空欄なら表から自動）</label><input type="text" v-model="pr.nin.rate" @input="syncAuthorized(pr)" :placeholder="ninCalc(pr).rate === null ? '' : String(ninCalc(pr).rate)"></div>
+              </div>
+              <div v-if="ninCalc(pr).value > 0" class="reg-note">目安：{{ pr.nin.unit }}円 × {{ pr.nin.floor }}平方メートル × {{ ninCalc(pr).rate }} = {{ ninCalc(pr).value.toLocaleString() }}円（補正率の既定値は、令和5年総務省告示第385号による改正後の表。法務局の表と違うときは、補正率を入力してください）</div>
+            </template>
             <div v-if="propertyTaxLine(pr)" class="reg-note" data-tip="att_hyoka" style="cursor:help;">課税標準：{{ propertyTaxLine(pr) }}</div>
             <div v-if="pr.kind === 'land' && docEnabled.toki" class="reg-note" data-tip="tax_exempt" style="cursor:help;">
               登録免許税の免税：{{ exemptionStatus(pr).applies ? '○ 対象（租税特別措置法第84条の2の3第2項により非課税）' : '× 対象外 — ' + exemptionStatus(pr).reason }}
@@ -955,7 +1082,7 @@
                 <td>{{ r.acquirerText }}</td>
                 <td>{{ r.shareText }}</td>
                 <td>{{ r.office || '未入力' }}</td>
-                <td v-if="docEnabled.kyogisho">第{{ zen(r.kyoNo) }}条</td>
+                <td v-if="docEnabled.kyogisho">{{ r.basis ? '遺言のため不要' : '第' + zen(r.kyoNo) + '条' }}</td>
                 <td v-if="docEnabled.toki">{{ r.appNos.length ? '登記申請書' + r.appNos.join('・') : '—' }}</td>
               </tr>
             </table>
@@ -967,9 +1094,12 @@
       </div>
 
       </div>
-      <div v-show="activeInputTab === 'office'">
+      <div v-show="activeInputTab === 'filing'">
+      <div class="sub-tabs" role="tablist">
+        <button v-for="t in filingTabs" :key="t.id" type="button" role="tab" class="sub-tab" :class="{ active: activeFilingTab === t.id }" :aria-selected="activeFilingTab === t.id" @click="filingTab = t.id">{{ t.label }}</button>
+      </div>
       <div v-if="docEnabled.toki">
-        <div class="section toki-prep">
+        <div v-show="activeFilingTab === 'toki'" class="section toki-prep">
           <div class="section-title">相続登記の期限と、集める書類</div>
           <div class="reg-note">相続登記は、令和6年4月1日から<strong>義務</strong>です。相続（不動産の所有権の取得）を知った日から<strong>3年以内</strong>に申請します。正当な理由なく怠ると、10万円以下の過料の対象になります。令和6年4月1日より前に始まった相続も対象で、その場合は、令和6年4月1日（または、知った日がそれより後ならその日）から3年以内です。遺産分割が成立したときは、成立の日から3年以内に、その内容に基づく登記が必要です。すぐに遺産分割がまとまらないときは、相続人申告登記（相続人であることの申出）をすれば、義務を果たしたものとされます（相続登記の代わりではありません）。</div>
           <div class="form-row">
@@ -978,25 +1108,26 @@
             <div class="form-group"><label>遺産分割が成立した日（成立しているとき）</label>
               <era-date :model-value="registration.divisionOn" kind="death" @update:modelValue="registration.divisionOn = $event"></era-date></div>
           </div>
-          <div v-if="tokiPrep.main" class="reg-note" :class="{ 'reg-warn': tokiPrep.main.level !== 'ok' }">
+          <div v-if="tokiPrep.noDuty" class="reg-note">相続人以外への遺贈の登記は、相続登記の義務（3年以内の申請）の対象ではありません。ただし、登記をしないと、第三者に対抗できないことがあるので、早めに申請します。</div>
+          <div v-else-if="tokiPrep.main" class="reg-note" :class="{ 'reg-warn': tokiPrep.main.level !== 'ok' }">
             <strong>申請期限の目安：{{ tokiPrep.main.deadlineText }}</strong>（{{ tokiPrep.main.baseText }}から3年以内。{{ tokiPrep.main.before ? '令和6年4月1日より前に相続が始まった場合の起算日です。' : (tokiPrep.main.fromDeath ? '被相続人の死亡日から数えています。' : '') }}）
             <span v-if="tokiPrep.main.level === 'over'">期限を過ぎています。すぐに申請するか、相続人申告登記を申し出て、法務局または専門家に相談してください。</span>
             <span v-else-if="tokiPrep.main.level === 'soon'">あと{{ tokiPrep.main.days }}日です。遺産分割がまとまらないときは、相続人申告登記を検討してください。</span>
             <span v-else>あと{{ tokiPrep.main.days }}日です。</span>
           </div>
-          <div v-else class="reg-note">被相続人の死亡年月日（または、相続の開始を知った日）を入力すると、申請期限の目安を計算します。</div>
+          <div v-else-if="!tokiPrep.noDuty" class="reg-note">被相続人の死亡年月日（または、相続の開始を知った日）を入力すると、申請期限の目安を計算します。</div>
           <div v-if="tokiPrep.second" class="reg-note" :class="{ 'reg-warn': tokiPrep.second.level !== 'ok' }">
             <strong>遺産分割の成立から3年の期限の目安：{{ tokiPrep.second.deadlineText }}</strong>（{{ tokiPrep.second.baseText }}から3年以内）
             <span v-if="tokiPrep.second.level === 'over'">期限を過ぎています。</span><span v-else>あと{{ tokiPrep.second.days }}日です。</span>
           </div>
           <div class="reg-note">この期限は、起算日を含めて数える安全側の目安です。正確な期限や、正当な理由にあたるかは、法務局または専門家に確認してください。</div>
-          <div class="reg-card-title" style="margin-top:10px;">集める書類のチェックリスト（遺言によらない相続の場合）</div>
+          <div class="reg-card-title" style="margin-top:10px;">{{ tokiChecklistTitle }}</div>
           <label v-for="c in tokiChecklist" :key="c.key" class="chk" style="display:block; margin:3px 0; font-size:13px;">
-            <input type="checkbox" :checked="c.done" @change="toggleChecklist(c.key)"> {{ c.text }}<span v-if="c.note" class="ledger-auto">　{{ c.note }}</span>
+            <input type="checkbox" :checked="c.done" @change="toggleChecklist(c.key)"><span>{{ c.text }}<span v-if="c.note" class="ledger-auto">　{{ c.note }}</span></span>
           </label>
-          <div class="reg-note">遺言による相続のときは、必要な書類が変わります（遺言書、自筆証書遺言の検認証明書、法務局に保管された遺言書の遺言書情報証明書など）。詳しくは「手続の手引き」タブの「相続登記の手続」を見てください。</div>
+          <div class="reg-note">{{ will.exists ? '遺言の種類と内容は、「遺言」タブの入力に合わせています。詳しくは、上部の「？」の「手続の手引き」にある「遺言があるとき」を見てください。' : '遺言があるときは、「遺言」タブに入力すると、この一覧が、遺言の場合の書類に変わります。詳しくは、上部の「？」の「手続の手引き」にある「遺言があるとき」を見てください。' }}</div>
         </div>
-        <div class="section">
+        <div v-show="activeFilingTab === 'office'" class="section">
           <div class="section-title">不動産の管轄登記所</div>
           <div v-if="!allocationRows.some(r => r.re)" class="empty-state">不動産がありません。「相続財産」タブで追加してください。</div>
           <div v-else style="overflow-x:auto;">
@@ -1013,7 +1144,7 @@
           </div>
         </div>
       <!-- 登記申請書の入力 -->
-      <div v-if="docEnabled.toki" class="section">
+      <div v-if="docEnabled.toki" v-show="activeFilingTab === 'toki'" class="section">
         <div class="section-title">登記申請書の情報</div>
         <div class="form-row">
           <div class="form-group">
@@ -1101,9 +1232,64 @@
           </div>
         </template>
 
+        <template v-if="docEnabled.decReg">
+          <div class="section-title" style="margin-top:12px;">被相続人名義の住所・氏名の変更（更正）</div>
+          <div v-if="decRegSummary.total === 0" class="reg-note">「相続財産」の各不動産に、登記簿の被相続人の住所・氏名を入力して、最後の住所・氏名と違うと、ここに設定欄が出ます。</div>
+          <div v-else class="reg-card">
+            <template v-if="decRegSummary.addr > 0">
+              <div class="form-row" style="align-items:flex-end;">
+                <div class="form-group">
+                  <label>住所の登記の種類</label>
+                  <select v-model="registration.decChange.addrKind">
+                    <option value="change">住所変更（引っ越しなどで、住所が変わった）</option>
+                    <option value="correct">住所更正（もとの登記の住所が、誤っていた）</option>
+                  </select>
+                </div>
+                <div v-if="registration.decChange.addrKind === 'change'" class="form-group">
+                  <label>原因（引っ越し・住居表示・行政区画の変更）</label>
+                  <select v-model="registration.decChange.addrCause"><option v-for="(t, k) in DEC_ADDR_CAUSES" :key="k" :value="k">{{ t }}</option></select>
+                </div>
+                <div v-else class="form-group"><label>更正の原因</label><input type="text" v-model="registration.decChange.addrCorrCause"></div>
+              </div>
+              <div v-if="registration.decChange.addrKind === 'change'" class="form-group">
+                <label>最後の住所へ移った日（住所を移した日。何度も移ったときは、最後の日）</label>
+                <era-date :model-value="registration.decChange.moveDate" @update:model-value="registration.decChange.moveDate = $event"></era-date>
+              </div>
+            </template>
+            <template v-if="decRegSummary.name > 0">
+              <div class="form-row" style="align-items:flex-end;">
+                <div class="form-group">
+                  <label>氏名の登記の種類</label>
+                  <select v-model="registration.decChange.nameKind">
+                    <option value="change">氏名変更（結婚・離婚・養子縁組・改名などで、氏名が変わった）</option>
+                    <option value="correct">氏名更正（もとの登記の氏名が、誤っていた）</option>
+                  </select>
+                </div>
+                <div v-if="registration.decChange.nameKind === 'change'" class="form-group">
+                  <label>氏名が変わった日（戸籍に記載された日）</label>
+                  <era-date :model-value="registration.decChange.nameDate" @update:model-value="registration.decChange.nameDate = $event"></era-date>
+                </div>
+                <div v-else class="form-group"><label>更正の原因</label><input type="text" v-model="registration.decChange.nameCorrCause"></div>
+              </div>
+            </template>
+            <div class="form-group">
+              <label>申請人（亡くなった登記名義人の変更登記は、相続人が申請できます）</label>
+              <select v-model="registration.decChange.applicant">
+                <option value="">自動（不動産を取得する相続人の1人）</option>
+                <option v-for="o in decApplicantOptions" :key="o.id" :value="o.id">{{ o.label }}</option>
+              </select>
+            </div>
+            <div class="reg-note">変更後の事項には、被相続人の最後の住所・氏名（「被相続人・相続人」タブ）が入ります。登録免許税は、不動産1個につき1,000円です。<button type="button" class="note-q" title="解説を開く" aria-label="解説を開く" @click="openGuide('guide2', 'decreg')">？</button></div>
+          </div>
+        </template>
+
         <div v-if="applicantList.length > 0" class="section-title" style="margin-top:12px;">申請人（取得者）の情報</div>
         <div v-for="a in applicantList" :key="a.id" class="reg-card">
-          <div class="reg-card-title">{{ a.role }} {{ a.name || '未入力' }}（生年月日：{{ a.birth || '未入力' }}）</div>
+          <div class="reg-card-title">{{ a.role }} {{ a.name || '未入力' }}{{ isLegatee(a) && a.kind === 'corp' ? '' : '（生年月日：' + (a.birth || '未入力') + '）' }}</div>
+          <div v-if="isLegatee(a) && a.kind === 'corp'" class="form-row">
+            <div class="form-group"><label>メールアドレス（なければ「なし」）</label><input type="text" :value="applicantInfo(a).email" @input="setApplicantField(a, 'email', $event.target.value)"></div>
+          </div>
+          <template v-else>
           <div class="form-row">
             <div class="form-group"><label>氏名ふりがな</label><input type="text" :value="applicantInfo(a).kana" @input="setApplicantField(a, 'kana', $event.target.value)" placeholder="ほうむ はなこ"></div>
             <div class="form-group"><label>メールアドレス（なければ「なし」）</label><input type="text" :value="applicantInfo(a).email" @input="setApplicantField(a, 'email', $event.target.value)"></div>
@@ -1112,6 +1298,7 @@
             <div v-if="registration.useNationality" class="form-group"><label>国籍等</label><input type="text" :value="applicantInfo(a).nationality" @input="setApplicantField(a, 'nationality', $event.target.value)"></div>
             <div class="form-group"><label>住民票コード（任意。この方の分を記載すると、この方の住民票の写し（住所証明情報）を省略できます）</label><input type="text" :value="applicantInfo(a).juminCode" @input="setApplicantField(a, 'juminCode', $event.target.value)"></div>
           </div>
+          </template>
         </div>
 
         <div v-if="applications.length > 0" class="reg-note">
@@ -1120,10 +1307,28 @@
         </div>
       </div>
       </div>
-      </div>
-      <div v-show="activeInputTab === 'info'">
       <!-- 作成者（相続人の誰かにチェックがあればその人、なければ代理人） -->
-      <div v-if="docEnabled.ichiranzu" class="section">
+      <div v-if="docEnabled.hozon" v-show="activeFilingTab === 'hozon'" class="section">
+          <div class="section-title">所有権保存登記</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>誰の名義で保存するか</label>
+              <select v-model="registration.hozon.mode">
+                <option value="heir">相続人名義（直接。相続登記は要らない）</option>
+                <option value="deceased">被相続人名義（保存のあとに、相続登記）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>課税価格・登録免許税額</label>
+              <select v-model="registration.hozon.blank">
+                <option :value="false">評価額から計算して書く</option>
+                <option :value="true">空欄で申請し、補正で納付する</option>
+              </select>
+            </div>
+          </div>
+          <div class="reg-note">{{ registration.hozon.mode === 'heir' ? '表題部所有者（被相続人）の相続人が、自分の名義で、直接、所有権の保存を申請します（不動産登記法74条1項1号）。相続登記は要りません。' : '被相続人の名義で保存し、続けて、相続登記（所有権移転）を申請します。相続登記は、「登記申請書」に出ます。' }}{{ registration.hozon.blank ? '空欄は、補正で直せる不備です。登記所から、連絡先の電話番号に連絡が来ます。' : '評価額（「相続財産」タブ）から、課税価格と、登録免許税（1000分の4）を計算します。' }}<button type="button" class="note-q" title="解説を開く" aria-label="解説を開く" @click="openGuide('guide2', 'toki')">？</button></div>
+        </div>
+        <div v-if="docEnabled.ichiranzu" v-show="activeFilingTab === 'ichiranzu'" class="section">
         <div class="section-title">法定相続情報一覧図の作成日・作成者</div>
         <div class="form-group">
           <label>作成日</label>
@@ -1149,7 +1354,7 @@
       </div>
 
       <!-- 申出書・委任状用の追加情報 -->
-      <div v-if="docEnabled.moshidesho" class="section">
+      <div v-if="docEnabled.moshidesho" v-show="activeFilingTab === 'moshidesho'" class="section">
         <div class="section-title">申出書・委任状用の情報</div>
         <div class="empty-state" style="text-align:left;">
           申出人の氏名・住所は、上記の各相続人欄で「申出人」にチェックを入れた方の情報が自動的に使われます。現在の申出人：
@@ -1244,7 +1449,7 @@
       </div>
 
       <!-- 遺産分割協議書の入力 -->
-      <div v-if="docEnabled.kyogisho" class="section">
+      <div v-if="docEnabled.kyogisho" v-show="activeFilingTab === 'kyogisho'" class="section">
         <div class="section-title">遺産分割協議書の情報</div>
         <div v-if="kyogishoAdvice.needed" class="reg-note">この被相続人では、遺産分割協議書が<strong>必要</strong>です。{{ kyogishoAdvice.reasons.join('。') }}。</div>
         <div v-else-if="singleHeirNote" class="reg-note reg-warn">{{ singleHeirNote.text }}</div>
@@ -1265,11 +1470,791 @@
           </select>
         </div>
       </div>
-
       </div>
+    </div>
 
+    <!-- プレビュー画面 -->
+    <div v-if="currentView === 'preview'" class="view">
+      <div class="toolbar">
+        <button class="btn btn-outline btn-large" @click="backToInput">← 入力欄に戻る</button>
+        <label v-if="docType === 'setsumeizu'" class="copies-toolbar">印刷通数
+          <input type="number" min="1" max="99" class="copies-input" v-model.number="docs.setsumeizuCopies" @blur="docs.setsumeizuCopies = clampCopies(docs.setsumeizuCopies)"> 通ずつ
+        </label>
+        <label v-else-if="docType === 'kyogisho'" class="copies-toolbar">印刷通数
+          <input type="number" min="1" max="99" class="copies-input" v-model.number="docs.kyogishoCopies" @blur="docs.kyogishoCopies = clampCopies(docs.kyogishoCopies)"> 通
+        </label>
+        <button class="btn btn-success btn-large" @click="printDiagram">{{ printCopies > 1 ? '印刷（' + printCopies + '通）' : '印刷' }}</button>
+        <select v-if="docType === 'setsumeizu' && successorPatterns.length > 1" :value="activePatternId"
+                @change="changePreviewPattern($event.target.value)" style="align-self:center; padding:6px 8px;">
+          <option v-for="pt in successorPatterns" :key="pt.id" :value="pt.id">{{ pt.name }}</option>
+        </select>
+      </div>
+      <div v-if="(docType === 'ichiranzu' || docType === 'setsumeizu') && totalPages > 1" class="toolbar" style="margin-top:-8px;">
+        <button class="btn btn-outline btn-sm" :disabled="currentPage === 0" @click="prevPage">← 前のページ</button>
+        <span style="align-self:center; font-size:13px; color:var(--text-secondary);">{{ currentPage + 1 }} / {{ totalPages }} ページ</span>
+        <button class="btn btn-outline btn-sm" :disabled="currentPage === totalPages - 1" @click="nextPage">次のページ →</button>
+      </div>
+      <div class="preview-container">
+        <!-- 法定相続情報一覧図・相続関係説明図（SVG、複数ページ分） -->
+        <div v-if="docType === 'ichiranzu' || docType === 'setsumeizu'">
+          <div v-for="(page, idx) in renderedPages" :key="idx" class="paper" v-show="idx === currentPage" :class="{ 'print-page': true }">
+            <svg :id="'chart-' + idx" viewBox="0 0 694 890" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+
+        <!-- 申出書（HTML） -->
+        <div v-else-if="docType === 'moshidesho'" class="paper doc-paper">
+          <div class="doc-title">法定相続情報一覧図の保管及び交付の申出書</div>
+          <div class="doc-subtitle">（補完年月日　令和　　年　　月　　日）</div>
+          <table class="moshidesho-table">
+            <tr>
+              <th>申出年月日</th>
+              <td><span data-tip="date_moshidesho">{{ filing.applicationDate }}</span></td>
+            </tr>
+            <tr>
+              <th>被相続人の表示</th>
+              <td>
+                氏名　{{ deceased.name }}<br>
+                最後の住所　{{ deceased.lastAddr }}<br>
+                生年月日　{{ deceased.birth }}　　死亡年月日　{{ deceased.death }}
+              </td>
+            </tr>
+            <tr>
+              <th>申出人の表示</th>
+              <td>
+                住所　{{ applicantPerson ? applicantPerson.addr : '（相続人欄で「申出人」を選択してください）' }}<br>
+                氏名　<span class="tip-target" data-tip="seal_moshidesho">{{ applicantPerson ? applicantPerson.name : '' }}</span><br>
+                連絡先　{{ filing.applicantContact }}<br>
+                被相続人との続柄　（　{{ applicantPerson ? applicantPerson.role.replace(/[（）]/g,'') : '' }}　）
+              </td>
+            </tr>
+            <tr v-if="creator.isAgentMode">
+              <th>代理人の表示</th>
+              <td>
+                住所（事務所）　{{ filing.agentOffice || creator.agentAddr }}<br>
+                氏名　<span class="tip-target" data-tip="seal_moshidesho">{{ creator.agentName }}</span><br>
+                連絡先<br>
+                申出人との関係　{{ filing.agentRelation === 'legal' ? '☑' : '□' }}法定代理人　{{ filing.agentRelation === 'delegate' ? '☑' : '□' }}委任による代理人
+              </td>
+            </tr>
+            <tr>
+              <th>利用目的</th>
+              <td>
+                {{ filing.purposeRealEstate ? '☑' : '□' }}不動産登記　　{{ filing.purposeBankAccount ? '☑' : '□' }}預貯金の払戻し<br>
+                {{ filing.purposePension ? '☑' : '□' }}年金等手続き　　{{ filing.purposeTax ? '☑' : '□' }}相続税の申告<br>
+                {{ filing.purposeOtherChecked ? '☑' : '□' }}その他（　{{ filing.purposeOtherText }}　）
+              </td>
+            </tr>
+            <tr>
+              <th>必要な写しの通数<br>・交付方法</th>
+              <td>
+                {{ filing.copies }}通　　（{{ filing.deliveryMethod === 'window' ? '☑窓口で受取　□郵送' : '□窓口で受取　☑郵送' }}）
+              </td>
+            </tr>
+            <tr>
+              <th>被相続人名義の<br>不動産の有無</th>
+              <td>
+                {{ filing.hasRealEstate ? '☑有' : '□有' }}　{{ !filing.hasRealEstate ? '☑無' : '□無' }}　（有の場合、不動産所在事項又は不動産番号を以下に記載）<br>
+                <template v-if="filing.hasRealEstate">
+                  <template v-for="(ln, i) in moshideRealEstateLines" :key="i">{{ ln }}<br></template>
+                  <template v-if="filing.realEstateInfo">{{ filing.realEstateInfo }}</template>
+                </template>
+              </td>
+            </tr>
+            <tr>
+              <th>申出先登記所の種別</th>
+              <td>
+                {{ filing.officeBasis === 'honseki' ? '☑' : '□' }}被相続人の本籍地　　{{ filing.officeBasis === 'lastAddress' ? '☑' : '□' }}被相続人の最後の住所地<br>
+                {{ filing.officeBasis === 'applicantAddress' ? '☑' : '□' }}申出人の住所地　　{{ filing.officeBasis === 'realEstate' ? '☑' : '□' }}被相続人名義の不動産の所在地
+              </td>
+            </tr>
+          </table>
+          <p class="doc-note">
+            上記被相続人の法定相続情報一覧図を別添のとおり提出し、上記通数の法定相続情報一覧図の写しの交付を申出します。交付を受けた法定相続情報一覧図の写しについては、被相続人の死亡に起因する相続手続及び年金等手続においてのみ使用し、その他の用途には使用しません。<br>
+            申出の日から3か月以内に法定相続情報一覧図の写し及び返却書類を受け取らない場合は、廃棄して差し支えありません。
+          </p>
+          <p class="doc-office">
+            {{ filing.officeName || '〇〇（地方）法務局　〇〇支局・出張所' }}　　宛
+          </p>
+        </div>
+
+        <!-- 委任状（HTML） -->
+        <!-- 登記申請書（相続による所有権移転／持分移転）。(相続パターン × 管轄登記所)ごとに1通 -->
+        <div v-else-if="docType === 'touki'">
+          <div v-if="applications.length === 0" class="paper doc-paper">
+            <div class="doc-note">登記申請書の対象となる不動産が入力されていません。「相続財産」タブで不動産を追加してください。</div>
+          </div>
+          <div v-for="(ap, ai) in applications" :key="ap.key" class="paper doc-paper print-page">
+            <div class="doc-title">登 記 申 請 書</div>
+            <div class="doc-note no-print" style="text-align:right;">（{{ ai + 1 }}／{{ applications.length }}通　{{ ap.pattern.name }}）</div>
+            <div v-if="ap.mode === 'sozoku'" class="doc-note no-print">「相続させる」旨の遺言による相続登記です。遺産分割協議書と、相続人全員の印鑑証明書は要りません。{{ ap.byExecutor ? '遺言執行者が、法定代理人として、単独で申請します（取得する相続人が、自分で申請することもできます）。' : '取得する相続人が、単独で申請できます。' }}登記原因証明情報は、{{ ap.willDoc }}と、戸籍謄本などです。</div>
+            <div v-else-if="ap.mode === 'izo' && !ap.joint" class="doc-note no-print">相続人に対する遺贈の登記です。令和5年4月1日から、受遺者（相続人）が単独で申請できます。原因の日は、遺言書の日付ではなく、遺言者が亡くなった日です。登記原因証明情報は、{{ ap.willDoc }}と、戸籍謄本などです。</div>
+            <div v-else-if="ap.mode === 'izo'" class="doc-note no-print">相続人以外への遺贈を含む登記です。受遺者（権利者）と、{{ will.executor.enabled ? '遺言執行者' : '相続人全員' }}（義務者）が、共同で申請します。登録免許税は、相続人以外の受遺者の分が、1000分の20です。登記原因証明情報は、{{ ap.willDoc }}などです。</div>
+            <div v-if="ap.byExecutor" class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('遺言執行者が申請する登記申請書について', ['「相続させる」旨の遺言（令和元年7月1日以後の遺言）では、遺言執行者が、法定代理人として、単独で相続登記を申請できます（民法1014条2項。法務省民二第68号）。取得する相続人が、自分で申請することもできます。', '申請人は、取得する相続人です。遺言執行者は、その法定代理人として、氏名を書き、押印します（認印で足ります）。', '添付情報の代理権限証明情報は、遺言書（遺言執行者が指定されているとき）、または、家庭裁判所の選任の審判書の謄本（選任されたとき）です。', '書き方（法定代理人の表示）は、管轄の法務局で確認してください。'])">？</button></div>
+            <div v-if="ap.decRegGapNames.length > 0" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ {{ ap.decRegGapNames.join('、') }}：登記簿の被相続人の住所・氏名が、最後の住所・氏名と違います。{{ ap.mode === 'izo' ? '遺贈の登記では、先に、被相続人名義の変更（更正）登記が必要です（「作成する書類」でチェックしてください）。' : '相続登記では、変更登記を省略できますが、同一人であることを示す書類（除票・戸籍の附票・戸籍）を添付してください。' }}（印刷されません）</div>
+            <div v-if="ap.shareStatus.needed && !ap.shareStatus.ok" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 持分の合計が 1 になっていません。上部の「管理」で、相続パターンの取得割合を確認してください。</div>
+            <div v-if="ap.causeLines.length > 1" class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('数次相続の原因欄について', '数次相続で、中間の相続人（亡くなった方）を省略して、最終の相続人へ直接申請する書き方です。原因欄は、最初の被相続人の死亡日と中間の相続人の氏名、続けて中間の相続人の死亡日の順に書きます（法務局の記載例）。')">？</button></div>
+            <div v-if="ap.hasDeadOwner" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 亡くなった相続人（亡〇〇）も名義人にする登記申請書です。亡くなった方の名義にする登記の書き方は、管轄の法務局で確認してください。続けて、その方の持分を相続人へ移す登記申請書（「○○持分全部移転」）も申請します。</div>
+            <div v-if="ap.isStep2" class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('この登記申請書について', 'この登記申請書は、亡' + ap.decedentName + 'の持分を、その相続人へ移す登記申請書です。亡' + ap.decedentName + 'を名義人にする登記申請書と合わせて提出します。')">？</button></div>
+            <table class="moshidesho-table">
+              <tr><th>登記の目的</th><td>{{ ap.purpose }}</td></tr>
+              <tr><th>原　　因</th><td><template v-for="(ln, li) in ap.causeLines" :key="li">{{ ln }}<br></template></td></tr>
+              <tr>
+                <th>{{ ap.mode === 'izo' ? '権 利 者' : '相 続 人' }}</th>
+                <td>
+                  <template v-if="ap.mode !== 'izo'">（被相続人　{{ ap.decedentName }}）</template>
+                  <div v-for="a in ap.owners" :key="a.id" class="touki-person">
+                    <template v-if="isDeadOwner(a)">
+                      {{ a.addr }}<br>
+                      <template v-if="acqShareLabel(ap, a)">{{ acqShareLabel(ap, a) }}　</template>亡 {{ a.name }}（{{ a.death }}死亡）<br>
+                    </template>
+                    <template v-else-if="isLegatee(a) && a.kind === 'corp'">
+                      {{ a.addr }}<br>
+                      （申請人）<template v-if="acqShareLabel(ap, a)">{{ acqShareLabel(ap, a) }}　</template>{{ a.name }}<br>
+                      <template v-if="a.rep">代表者　{{ a.rep }}<template v-if="!registration.agent.enabled && !ap.byExecutor">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template>
+                      <span class="touki-sub"><template v-if="a.corpNo">会社法人等番号　{{ a.corpNo }}<br></template>メールアドレス　{{ applicantInfo(a).email || 'なし' }}</span>
+                    </template>
+                    <template v-else>
+                    {{ a.addr }}<br>
+                    <template v-if="applicantInfo(a).juminCode">（住民票コード{{ applicantInfo(a).juminCode }}）<br></template>
+                    （申請人）<template v-if="acqShareLabel(ap, a)">{{ acqShareLabel(ap, a) }}　</template>
+                    <template v-if="hasLegalRep(a) && !ap.byExecutor">
+                      <span class="tip-target" :data-tip="applicantInfo(a).status === 'minor' ? 'legal_minor' : 'legal_ward'">{{ legalLabel(applicantInfo(a).status) }}</span>　{{ a.name }}<br>
+                      　　　上記法定代理人　{{ applicantInfo(a).repRole }}<br>
+                      　　　{{ applicantInfo(a).repAddr }}<br>
+                      　　　{{ applicantInfo(a).repName }}<template v-if="!registration.agent.enabled && !ap.byExecutor">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br>
+                      　　　<template v-if="applicantInfo(a).repRole === '親権者' && applicantInfo(a).rep2Name">　　　上記法定代理人　親権者<br>　　　{{ applicantInfo(a).rep2Addr }}<br>　　　{{ applicantInfo(a).rep2Name }}<template v-if="!registration.agent.enabled && !ap.byExecutor">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template>
+                    </template>
+                    <template v-else>{{ a.name }}<template v-if="!registration.agent.enabled && !ap.byExecutor">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template>
+                    <span class="touki-sub">氏名ふりがな　{{ applicantInfo(a).kana }}<br>
+                    生年月日　{{ a.birth }}<br>
+                    <template v-if="registration.useNationality">国籍等　{{ applicantInfo(a).nationality }}<br></template>
+                    メールアドレス　{{ applicantInfo(a).email || 'なし' }}</span>
+                    </template>
+                  </div>
+                  <div v-if="ap.owners.length === 0" class="touki-person">（相続人が選択されていません）</div>
+                  <div v-if="ap.byExecutor" class="touki-person">上記法定代理人　遺言執行者<br>{{ will.executor.address }}<br>{{ will.executor.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template></div>
+                  <div class="touki-person">連絡先の電話番号　{{ registration.contact }}</div>
+                </td>
+              </tr>
+              <tr v-if="ap.mode === 'izo'">
+                <th>義 務 者</th>
+                <td>
+                  <template v-if="!ap.joint">{{ deceased.lastAddr }}<br>{{ ap.decedentName }}</template>
+                  <template v-else-if="will.executor.enabled">
+                    亡 {{ ap.decedentName }}（最後の住所　{{ deceased.lastAddr }}）<br>
+                    遺言執行者　{{ will.executor.address }}<br>{{ will.executor.name }}　<span class="seal-mark" data-tip="seal_toki">印</span>
+                  </template>
+                  <template v-else>
+                    亡 {{ ap.decedentName }}（最後の住所　{{ deceased.lastAddr }}）の相続人全員
+                    <div v-for="h in ap.obligorHeirs" :key="h.id" class="touki-person">{{ h.addr }}<br>{{ h.name }}　<span class="seal-mark" data-tip="seal_toki">印</span></div>
+                  </template>
+                </td>
+              </tr>
+              <tr v-if="registration.agent.enabled">
+                <th>代 理 人</th>
+                <td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki_agent">印</span></td>
+              </tr>
+              <tr>
+                <th>添付情報</th>
+                <td>
+                  <template v-if="ap.joint">登記識別情報　</template><span class="tip-target" data-tip="att_genin">登記原因証明情報</span>{{ registration.lawNumber ? '（法定相続情報番号 ' + registration.lawNumber + '）' : '' }}<template v-if="ap.joint">　印鑑証明書</template>
+                  <template v-if="!ap.allJumin">　<span class="tip-target" data-tip="att_jusho">住所証明情報</span><template v-if="ap.juminPartial">（{{ ap.juminMissingNames.join('、') }}の分）</template></template>
+                  <template v-if="registration.useNationality">　<span class="tip-target" data-tip="att_kokuseki">国籍等を証する情報</span></template>
+                  <template v-if="registration.agent.enabled || ap.hasLegalRep || ap.byExecutor">　<span class="tip-target" data-tip="att_dairi">代理権限証明情報</span></template>
+                  <template v-if="ap.hasCorp && ap.corpNoMissing">　資格証明情報</template>
+                </td>
+              </tr>
+              <tr><th></th><td>{{ registration.noIdentifier ? '☑' : '□' }}登記識別情報の通知を希望しません。</td></tr>
+              <tr>
+                <th>申請年月日・<br>登記所</th>
+                <td><span data-tip="date_toki">{{ registration.applicationDate }}申請</span>　{{ ap.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
+              </tr>
+              <tr v-if="!ap.tax.allExempt">
+                <th><span class="tip-target" data-tip="att_hyoka">課税価格</span></th>
+                <td>{{ ap.tax.unknown ? '金〇円（評価額・持分が未入力の不動産があります）' : '金' + yen(ap.tax.base) + '円' }}</td>
+              </tr>
+              <tr>
+                <th><span class="tip-target" data-tip="tax_exempt">登録免許税</span></th>
+                <td>
+                  <template v-if="ap.tax.unknown">金〇円</template>
+                  <template v-else-if="ap.tax.allExempt">{{ exemptClauseText(ap.tax) }}</template>
+                  <template v-else>金{{ yen(ap.tax.tax) }}円</template>
+                  <div v-if="!ap.tax.unknown && !ap.tax.allExempt && ap.tax.exemptProps.length > 0" class="doc-note">
+                    ※ 租税特別措置法第84条の2の3第2項により非課税の土地（課税価格に含めていません）：{{ ap.tax.exemptProps.map(x => x.location + ' ' + x.lotNo).join('、') }}
+                  </div>
+                  <div v-if="!ap.tax.unknown && !ap.tax.allExempt && ap.tax.clause1Props.length > 0" class="doc-note">
+                    ※ 租税特別措置法第84条の2の3第1項により、亡くなった相続人の名義にする分は非課税（課税価格に含めていません）：{{ ap.tax.clause1Props.map(x => x.location + ' ' + x.lotNo).join('、') }}
+                  </div>
+                  <div v-if="!ap.tax.unknown && ap.tax.otherBase > 0" class="doc-note">
+                    ※ 相続人に対する分：課税価格 金{{ yen(ap.tax.heirBase) }}円 × 1000分の4 ＝ 金{{ yen(ap.tax.heirTax) }}円／相続人以外への遺贈の分：課税価格 金{{ yen(ap.tax.otherBase) }}円 × 1000分の20 ＝ 金{{ yen(ap.tax.otherTax) }}円
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <th>不動産の表示</th>
+                <td>
+                  <div v-for="pr in ap.properties" :key="pr.id" class="touki-prop">
+                    <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    <template v-if="propertyShareText(ap, pr)">{{ propertyShareText(ap, pr) }}<br></template>
+                  </div>
+                </td>
+              </tr>
+            </table>
+            <div class="doc-note no-print note-line" style="margin-top:8px;"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('課税価格の内訳', ap.taxLines.map(l => l.name + '　' + (l.text || '（評価額が未入力です）') + (l.exempt ? '　→ 非課税（100万円以下の土地）' : '')))">？</button></div>
+            <div class="doc-note no-print note-line" style="margin-top:8px;"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNoteTip('keiin')">？</button></div>
+            <div v-if="docEnabled.setsumeizu" class="doc-note no-print">
+              添付する相続関係説明図：「{{ ap.pattern.name }}」（この登記申請書の申請人と、相続関係説明図の〔相続人〕は一致します）
+              <button class="btn btn-outline btn-sm" @click="openDiagramForApplication(ap)">相続関係説明図を表示</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 登記申請の委任状（委任者は法定相続情報一覧図の申出人ではなく、登記の申請人）。登記申請書1通につき1通 -->
+        <div v-else-if="docType === 'toukiIninjo'">
+          <div v-if="applications.length === 0" class="paper doc-paper">
+            <div class="doc-note">対象の不動産が入力されていません。「相続財産」タブで追加してください。</div>
+          </div>
+          <div v-for="(ap, ai) in applications" :key="ap.key" class="paper doc-paper print-page">
+            <div class="doc-title">委 任 状</div>
+            <div class="doc-note no-print" style="text-align:right;">（{{ ai + 1 }}／{{ applications.length }}通　登記申請書{{ ai + 1 }}に対応）</div>
+            <p class="kyo-p" style="text-align:right;" data-tip="date_toki_ininjo">{{ registration.delegationDate }}</p>
+            <p class="kyo-p">私は、{{ registration.agent.address }}　{{ registration.agent.name }}　を代理人と定め、次の権限を委任します。</p>
+            <p class="kyo-p">
+              １　下記の登記に関し、登記申請書を作成すること及び当該登記の申請に必要な書面と共に登記申請書を管轄登記所に提出すること<br>
+              ２　登記が完了した後に通知される登記識別情報通知書及び登記完了証を受領すること<br>
+              ３　登記の申請に不備がある場合に、当該登記の申請を取下げ、又は補正すること<br>
+              ４　登記に係る登録免許税の還付金を受領すること<br>
+              ５　上記１から４までのほか、下記の登記の申請に関し必要な一切の権限
+            </p>
+            <div v-if="ap.byExecutor" class="touki-person">委任者　{{ will.executor.address }}<br>（法定代理人として）遺言執行者　{{ will.executor.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></div>
+            <div v-for="a in (ap.byExecutor ? [] : ap.acquirers)" :key="a.id" class="touki-person">
+              <span v-if="a === ap.acquirers[0]">委任者　</span>{{ a.addr }}<br>
+              <template v-if="hasLegalRep(a)">
+                {{ legalLabel(applicantInfo(a).status) }}　{{ a.name }}<br>
+                上記法定代理人　{{ applicantInfo(a).repRole }}<br>
+                {{ applicantInfo(a).repAddr }}<br>
+                {{ applicantInfo(a).repName }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span>
+                <template v-if="applicantInfo(a).repRole === '親権者' && applicantInfo(a).rep2Name"><br>上記法定代理人　親権者<br>{{ applicantInfo(a).rep2Addr }}<br>{{ applicantInfo(a).rep2Name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></template>
+              </template>
+              <template v-else>{{ a.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></template>
+            </div>
+            <div v-if="ap.joint" class="touki-person">
+              <template v-if="will.executor.enabled">委任者（義務者）　{{ will.executor.address }}<br>亡 {{ ap.decedentName }}　遺言執行者　{{ will.executor.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></template>
+              <template v-else><div v-for="(h, hi) in ap.obligorHeirs" :key="h.id" class="touki-person"><span v-if="hi === 0">委任者（義務者）　</span>{{ h.addr }}<br>{{ h.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></div></template>
+            </div>
+            <p class="kyo-p" style="text-align:center;">記</p>
+            <table class="moshidesho-table">
+              <tr><th>登記の目的</th><td>{{ ap.purpose }}</td></tr>
+              <tr><th>原　　因</th><td><template v-for="(ln, li) in ap.causeLines" :key="li">{{ ln }}<br></template></td></tr>
+              <tr>
+                <th>{{ ap.mode === 'izo' ? '権 利 者' : '相 続 人' }}</th>
+                <td>
+                  <template v-if="ap.mode !== 'izo'">（被相続人　{{ ap.decedentName }}）</template>
+                  <div v-for="a in ap.owners" :key="a.id" class="touki-person">
+                    {{ a.addr }}<br>
+                    <template v-if="acqShareLabel(ap, a)">{{ acqShareLabel(ap, a) }}　</template>{{ ownerName(a) }}
+                  </div>
+                </td>
+              </tr>
+              <tr v-if="ap.mode === 'izo'">
+                <th>義 務 者</th>
+                <td>
+                  <template v-if="!ap.joint">{{ deceased.lastAddr }}<br>{{ ap.decedentName }}</template>
+                  <template v-else>亡 {{ ap.decedentName }}（最後の住所　{{ deceased.lastAddr }}）<template v-if="will.executor.enabled"><br>遺言執行者　{{ will.executor.address }}<br>{{ will.executor.name }}</template><template v-else>の相続人全員</template></template>
+                </td>
+              </tr>
+              <tr>
+                <th>不動産の表示</th>
+                <td>
+                  <div v-for="pr in ap.properties" :key="pr.id" class="touki-prop">
+                    <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    <template v-if="propertyShareText(ap, pr)">{{ propertyShareText(ap, pr) }}<br></template>
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+
+        <!-- 遺産分割協議書。分割する不動産は登記申請書の不動産と同じ -->
+        <!-- 共有者である相続人の住所変更（更正）登記申請書。相続登記より先に、続けて申請する。代理人に依頼するときは、委任状も付ける -->
+        <div v-else-if="docType === 'jusho'">
+          <div v-if="jushoApplications.length === 0" class="paper doc-paper">
+            <div class="doc-note">住所変更（更正）の対象がありません。「相続財産」タブで、共有持分を相続する不動産に、すでに共有者として登記されている相続人を選んでください。</div>
+          </div>
+          <template v-for="(ja, ji) in jushoApplications" :key="ja.key">
+            <div class="paper doc-paper print-page">
+              <div class="doc-title">登 記 申 請 書</div>
+              <div class="doc-note no-print" style="text-align:right;">（{{ ji + 1 }}／{{ jushoApplications.length }}通　{{ ja.person.name }}の住所{{ ja.kind === 'correct' ? '更正' : '変更' }}）</div>
+              <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('住所変更（更正）の登記申請書について', ['相続登記の申請書より先に、続けて（連件で）提出します。', ja.kind === 'correct' ? '住所更正は、登記簿の住所が誤っていたときの登記です。同じ人であることを示す書類が、さらに必要になることがあるので、管轄の法務局で確認してください。' : ''])">？</button></div>
+              <table class="moshidesho-table">
+                <tr><th>登記の目的</th><td>{{ ja.purpose }}</td></tr>
+                <tr><th>原　　因</th><td>{{ ja.cause }}</td></tr>
+                <tr><th>{{ ja.afterLabel }}</th><td>共有者　住所　{{ ja.person.addr }}</td></tr>
+                <tr>
+                  <th>申 請 人</th>
+                  <td>
+                    （登記名義人）<br>{{ ja.person.addr }}<br>{{ ja.person.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br>
+                    連絡先の電話番号　{{ registration.contact }}
+                  </td>
+                </tr>
+                <tr v-if="registration.agent.enabled">
+                  <th>代 理 人</th>
+                  <td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki_agent">印</span></td>
+                </tr>
+                <tr>
+                  <th>添付情報</th>
+                  <td><span class="tip-target" data-tip="att_genin">登記原因証明情報</span>（住民票の写しなど）<template v-if="registration.agent.enabled">　<span class="tip-target" data-tip="att_dairi">代理権限証明情報</span></template></td>
+                </tr>
+                <tr>
+                  <th>申請年月日・<br>登記所</th>
+                  <td><span data-tip="date_toki">{{ registration.applicationDate }}申請</span>　{{ ja.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
+                </tr>
+                <tr><th><span class="tip-target" data-tip="tax_general">登録免許税</span></th><td>金{{ yen(ja.tax) }}円（不動産{{ ja.properties.length }}個 × 1,000円）</td></tr>
+                <tr>
+                  <th>不動産の表示</th>
+                  <td>
+                    <div v-for="pr in ja.properties" :key="pr.id" class="touki-prop">
+                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <div v-if="registration.agent.enabled" class="paper doc-paper print-page">
+              <div class="doc-title">委 任 状</div>
+              <div class="doc-note no-print" style="text-align:right;">（{{ ji + 1 }}／{{ jushoApplications.length }}通　上の登記申請書に対応）</div>
+              <p class="kyo-p" style="text-align:right;" data-tip="date_toki_ininjo">{{ registration.delegationDate }}</p>
+              <p class="kyo-p">私は、{{ registration.agent.address }}　{{ registration.agent.name }}　を代理人と定め、次の権限を委任します。</p>
+              <p class="kyo-p">
+                １　下記の登記に関し、登記申請書を作成すること及び当該登記の申請に必要な書面と共に登記申請書を管轄登記所に提出すること<br>
+                ２　登記が完了した後に通知される登記完了証を受領すること<br>
+                ３　登記の申請に不備がある場合に、当該登記の申請を取下げ、又は補正すること<br>
+                ４　登記に係る登録免許税の還付金を受領すること<br>
+                ５　上記１から４までのほか、下記の登記の申請に関し必要な一切の権限
+              </p>
+              <div class="touki-person">委任者　{{ ja.person.addr }}<br>{{ ja.person.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></div>
+              <p class="kyo-p" style="text-align:center;">記</p>
+              <table class="moshidesho-table">
+                <tr><th>登記の目的</th><td>{{ ja.purpose }}</td></tr>
+                <tr><th>原　　因</th><td>{{ ja.cause }}</td></tr>
+                <tr>
+                  <th>不動産の表示</th>
+                  <td>
+                    <div v-for="pr in ja.properties" :key="pr.id" class="touki-prop">
+                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </template>
+        </div>
+
+        <!-- 被相続人名義の住所・氏名の変更（更正）登記申請書。遺贈・相続登記より先に、続けて申請する -->
+        <div v-else-if="docType === 'hozon'">
+          <div v-if="hozonApplications.length === 0" class="paper doc-paper">
+            <div class="doc-note">所有権保存登記の対象がありません。「相続財産」タブで、建物の「所有権の登記」を「表題登記だけ」にしてください。</div>
+          </div>
+          <div v-for="(ha, hi) in hozonApplications" :key="ha.key" class="paper doc-paper print-page">
+            <div class="doc-title">登 記 申 請 書</div>
+            <div class="doc-note no-print" style="text-align:right;">（{{ hi + 1 }}／{{ hozonApplications.length }}通　{{ ha.pattern.name }}）</div>
+            <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('所有権保存登記申請書について', [ha.byDeceased ? '被相続人の名義で保存します。続けて、相続登記（所有権移転）を、別の申請書で提出します。申請人は、被相続人の一般承継人（相続人）です。書き方は、管轄の登記所に確認してください。' : '表題部所有者（被相続人）の相続人が、自分の名義で、直接、保存します（法第74条第1項第1号）。所有者は、表題部の記録（被相続人）から現在までの相続のつながりが、戸籍等で分かる人です。', '登録免許税は、不動産の価額の1000分の4です。住宅用家屋証明書などによる軽減は、このプログラムでは扱いません。', '古い建物は、附属建物や増築部分が、評価額に含まれていないことがあります。再計算が必要なときは、課税価格・登録免許税を空欄にして、登記官に任せることもできます。', '多めに納付した分は、過誤納として還付されます（登記官が税務署長に通知。申請人は、何もしなくてよい）。受け取りは、郵便局での払い戻し（手数料なし）か、銀行口座への振込（還付通知請求書）から選びます。'])">？</button></div>
+            <div v-if="ha.hasLegalRep" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 取得する相続人に、未成年者・成年被後見人がいます。この申請書には、法定代理人の表示が出ません。手書きで加えてください（印刷されません）。</div>
+            <div v-if="ha.hasDeadOwner" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 亡くなった相続人が、取得者に入っています。この申請書には、亡くなった方は載せていません。管轄の登記所に確認してください（印刷されません）。</div>
+            <div v-if="!ha.blank && ha.noValue" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 評価額が未入力（または、持分の割合が未入力）の建物があるので、課税価格を計算できません。空欄のまま申請して、補正で納付することもできます（印刷されません）。</div>
+            <div v-if="!ha.blank && ha.estimated" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 共有持分だけの価額から、建物全体の価額を割り戻して、課税価格にしています（目安）。補正を避けたいときは、評価証明書で建物全体の価額を確認して、入力してください。空欄のまま申請して、補正で直すこともできます（印刷されません）。</div>
+            <div v-if="ha.hasCoOwner" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 共有の建物です。保存の登記は、建物全体について行うので、相続人でない他の共有者の分も必要になります（このプログラムでは出ません）。書き方は、管轄の登記所に確認してください（印刷されません）。</div>
+            <table class="moshidesho-table">
+              <tr><th>登記の目的</th><td>所有権保存</td></tr>
+              <tr>
+                <th>所 有 者</th>
+                <td>
+                  <template v-if="ha.byDeceased">{{ deceased.lastAddr }}<br>亡 {{ ha.decedentName }}</template>
+                  <template v-else>
+                    （被相続人　{{ ha.decedentName }}）
+                    <div v-for="a in ha.owners" :key="a.id" class="touki-person">
+                      {{ a.addr }}<br>
+                      <template v-if="applicantInfo(a).juminCode">（住民票コード{{ applicantInfo(a).juminCode }}）<br></template>
+                      <template v-if="acqShareLabel(ha, a)">{{ acqShareLabel(ha, a) }}　</template>{{ a.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br>
+                      <span class="touki-sub">氏名ふりがな　{{ applicantInfo(a).kana }}<br>生年月日　{{ a.birth }}<br>メールアドレス　{{ applicantInfo(a).email || 'なし' }}</span>
+                    </div>
+                    <div v-if="ha.owners.length === 0" class="touki-person">（相続人が選択されていません）</div>
+                  </template>
+                </td>
+              </tr>
+              <tr v-if="ha.byDeceased">
+                <th>申 請 人</th>
+                <td>
+                  （被相続人　{{ ha.decedentName }}）
+                  <div v-for="a in ha.owners" :key="a.id" class="touki-person">{{ a.addr }}<br>相続人　{{ a.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template></div>
+                </td>
+              </tr>
+              <tr><th>連 絡 先</th><td>連絡先の電話番号　{{ registration.contact }}</td></tr>
+              <tr v-if="registration.agent.enabled">
+                <th>代 理 人</th>
+                <td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki_agent">印</span></td>
+              </tr>
+              <tr>
+                <th>添付情報</th>
+                <td>
+                  相続を証する情報{{ registration.lawNumber ? '（法定相続情報番号 ' + registration.lawNumber + '）' : '（戸籍謄本等）' }}　遺産分割協議書・印鑑証明書（遺産分割で取得するとき）　<span class="tip-target" data-tip="att_jusho">住所証明情報</span><template v-if="registration.agent.enabled">　<span class="tip-target" data-tip="att_dairi">代理権限証明情報</span></template>
+                </td>
+              </tr>
+              <tr><th></th><td>{{ registration.noIdentifier ? '☑' : '□' }}登記識別情報の通知を希望しません。</td></tr>
+              <tr>
+                <th>申請年月日・<br>登記所</th>
+                <td><span data-tip="date_toki">{{ registration.applicationDate }}法第74条第1項第1号申請</span>　{{ ha.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
+              </tr>
+              <tr><th>課税価格</th><td><template v-if="ha.blank || ha.base <= 0">金　　　　　　　円</template><template v-else>金{{ yen(ha.base) }}円</template></td></tr>
+              <tr><th>登録免許税</th><td><template v-if="ha.blank || ha.base <= 0">金　　　　　　　円</template><template v-else>金{{ yen(ha.tax) }}円</template></td></tr>
+              <tr>
+                <th>不動産の表示</th>
+                <td>
+                  <div v-for="pr in ha.properties" :key="pr.id" class="touki-prop"><template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template></div>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <div v-else-if="docType === 'decreg'">
+          <div v-if="decRegApplications.length === 0" class="paper doc-paper">
+            <div class="doc-note">変更（更正）の対象がありません。「相続財産」タブの各不動産に、登記簿の被相続人の住所・氏名を入力して、最後の住所・氏名と違うものがあると、作られます。</div>
+          </div>
+          <template v-for="(da, di) in decRegApplications" :key="da.key">
+            <div class="paper doc-paper print-page">
+              <div class="doc-title">登 記 申 請 書</div>
+              <div class="doc-note no-print" style="text-align:right;">（{{ di + 1 }}／{{ decRegApplications.length }}通　亡{{ deceased.name }}名義の{{ da.fieldsLabel }}{{ da.kind === 'correct' ? '更正' : '変更' }}）</div>
+              <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('被相続人名義の変更（更正）登記申請書について', ['遺贈や相続の登記の申請書より先に、続けて（連件で）提出します。', '亡くなった登記名義人の変更登記は、相続人（一般承継人）が申請できます（不動産登記法62条）。遺言執行者が申請人になれるかは、管轄の法務局で確認してください。', da.kind === 'correct' ? '更正は、もとの登記が誤っていたときの登記です。同一人であることを示す書類（不在籍・不在住証明書など）が、さらに必要になることがあります。' : '住所が何度も変わったときは、登記簿の住所から最後の住所まで、つながる住民票の除票・戸籍の附票を添付します。'])">？</button></div>
+              <div v-if="da.hasRequired" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 遺贈の登記の前提となる登記です。この登記が済んでから、遺贈の登記が受理されます（印刷されません）。</div>
+              <table class="moshidesho-table">
+                <tr><th>登記の目的</th><td>{{ da.purpose }}</td></tr>
+                <tr><th>原　　因</th><td><template v-for="(ln, li) in da.causeLines" :key="li">{{ ln }}<br></template></td></tr>
+                <tr><th>{{ da.afterLabel }}</th><td><template v-for="(ln, li) in da.afterLines" :key="li">{{ ln }}<br></template></td></tr>
+                <tr>
+                  <th>申 請 人</th>
+                  <td>
+                    （被相続人　{{ deceased.name }}）<br>{{ da.applicant.addr }}<br>{{ da.applicant.kind === 'executor' ? '遺言執行者' : '相続人' }}　{{ da.applicant.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br>
+                    連絡先の電話番号　{{ registration.contact }}
+                  </td>
+                </tr>
+                <tr v-if="registration.agent.enabled">
+                  <th>代 理 人</th>
+                  <td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki_agent">印</span></td>
+                </tr>
+                <tr>
+                  <th>添付情報</th>
+                  <td><span class="tip-target" data-tip="att_genin">登記原因証明情報</span>（{{ da.fields.includes('addr') ? '住民票の除票・戸籍の附票' : '' }}{{ da.fields.length > 1 ? '、' : '' }}{{ da.fields.includes('name') ? '戸籍謄本（除籍謄本）' : '' }}など）　{{ da.applicant.kind === 'executor' ? '資格証明情報（遺言書または選任の審判書謄本）' : '相続を証する情報（戸籍謄本等）' }}<template v-if="registration.agent.enabled">　<span class="tip-target" data-tip="att_dairi">代理権限証明情報</span></template></td>
+                </tr>
+                <tr>
+                  <th>申請年月日・<br>登記所</th>
+                  <td><span data-tip="date_toki">{{ registration.applicationDate }}申請</span>　{{ da.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
+                </tr>
+                <tr><th><span class="tip-target" data-tip="tax_general">登録免許税</span></th><td>金{{ yen(da.tax) }}円（不動産{{ da.properties.length }}個 × 1,000円）</td></tr>
+                <tr>
+                  <th>不動産の表示</th>
+                  <td>
+                    <div v-for="pr in da.properties" :key="pr.id" class="touki-prop">
+                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <div v-if="registration.agent.enabled" class="paper doc-paper print-page">
+              <div class="doc-title">委 任 状</div>
+              <div class="doc-note no-print" style="text-align:right;">（{{ di + 1 }}／{{ decRegApplications.length }}通　上の登記申請書に対応）</div>
+              <p class="kyo-p" style="text-align:right;" data-tip="date_toki_ininjo">{{ registration.delegationDate }}</p>
+              <p class="kyo-p">私は、{{ registration.agent.address }}　{{ registration.agent.name }}　を代理人と定め、次の権限を委任します。</p>
+              <p class="kyo-p">
+                １　下記の登記に関し、登記申請書を作成すること及び当該登記の申請に必要な書面と共に登記申請書を管轄登記所に提出すること<br>
+                ２　登記が完了した後に通知される登記完了証を受領すること<br>
+                ３　登記の申請に不備がある場合に、当該登記の申請を取下げ、又は補正すること<br>
+                ４　登記に係る登録免許税の還付金を受領すること<br>
+                ５　上記１から４までのほか、下記の登記の申請に関し必要な一切の権限
+              </p>
+              <div class="touki-person">委任者　{{ da.applicant.addr }}<br>（被相続人　{{ deceased.name }}）　{{ da.applicant.kind === 'executor' ? '遺言執行者' : '相続人' }}　{{ da.applicant.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></div>
+              <p class="kyo-p" style="text-align:center;">記</p>
+              <table class="moshidesho-table">
+                <tr><th>登記の目的</th><td>{{ da.purpose }}</td></tr>
+                <tr><th>原　　因</th><td><template v-for="(ln, li) in da.causeLines" :key="li">{{ ln }}<br></template></td></tr>
+                <tr>
+                  <th>不動産の表示</th>
+                  <td>
+                    <div v-for="pr in da.properties" :key="pr.id" class="touki-prop">
+                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </template>
+        </div>
+
+        <div v-else-if="docType === 'kyogisho'" class="paper doc-paper" :class="{ 'kyo-draft': agreement.isDraft }">
+          <div class="doc-title">遺 産 分 割 協 議 書<template v-if="agreement.isDraft">（案）</template></div>
+          <div v-if="agreement.isDraft" class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('「案」の表示について', '家庭裁判所に出す「案」として表示しています。署名・押印は、特別代理人が選任されたあとに行います。')">？</button></div>
+          <div v-for="g in kyogishoGroups" :key="g.pattern.id">
+            <div v-if="g.shareStatus.needed && !g.shareStatus.ok" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 「{{ g.pattern.name }}」の持分の合計が 1 になっていません。</div>
+          </div>
+          <div v-if="legalWarnings.some(w => w.info)" class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('書類についての説明', legalWarnings.filter(w => w.info).map(w => w.text))">？</button></div>
+<div v-for="w in legalWarnings.filter(w => !w.info)" :key="w.text" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ {{ w.text }}</div>
+          <p class="kyo-p">{{ deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }} の死亡によって開始した相続の共同相続人である{{ joinNames(kyogishoSigners.map(h => h.name || '〇〇')) }}は、本日、その相続財産について、次のとおり遺産分割の協議を行った。</p>
+          <div v-if="kyogishoGroups.length === 0" class="doc-note">分割する不動産が入力されていません。「相続財産」タブで追加してください。</div>
+          <div v-for="(g, gi) in kyogishoGroups" :key="g.pattern.id" class="kyo-article">
+            <p class="kyo-p">{{ zen(gi + 1) }}　相続財産のうち、下記の{{ kyoKindWord(g) }}は、{{ acquirerText(g) }}が相続する。</p>
+            <div v-for="pr in g.properties" :key="pr.id" class="touki-prop">
+              <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+              <template v-if="pr.rightKind === 'share'">{{ kyoShareNote(g, pr) }}<br></template>
+            </div>
+            <template v-for="pr in g.properties" :key="'sr' + pr.id">
+              <p v-if="pr.spouseRight && pr.spouseRight.enabled && (pr.spouseRight.cause || 'bunkatsu') === 'bunkatsu' && (pr.kind === 'building' || pr.kind === 'unit')" class="kyo-p">　上記建物について、被相続人の配偶者{{ spouse.name || '〇〇' }}は、配偶者居住権（存続期間：{{ spouseRightTermText(pr) }}<template v-if="pr.spouseRight.special">。第三者に居住建物の使用又は収益をさせることができる</template>）を取得し、{{ acquirerText(g) }}は、その負担付きで、上記建物の所有権を相続する。配偶者居住権の設定の登記手続には、相続人全員が協力する。</p>
+            </template>
+          </div>
+          <p v-if="kyogishoNos.other" class="kyo-p">{{ zen(kyogishoNos.other) }}　{{ agreement.otherAssets }}</p>
+          <p v-if="kyogishoNos.future" class="kyo-p">{{ zen(kyogishoNos.future) }}　上記以外の遺産及び後日判明した遺産は、{{ futureHeirName() }}が相続する。</p>
+          <p class="kyo-p">この協議を証するため、本遺産分割協議書を{{ zen(kyogishoSigners.length) }}通作成して、それぞれに署名、押印し、各自１通を保有するものとする。</p>
+          <p class="kyo-p" data-tip="date_kyogisho">{{ agreement.date }}</p>
+          <div v-for="sg in kyogishoSignerList" :key="sg.person.id" class="touki-person">
+            {{ sg.person.addr }}<br>
+            <template v-if="sg.info.status === 'minor' || sg.info.status === 'ward'">
+              {{ legalLabel(sg.info.status) }}　{{ sg.person.name }}<br>
+              <span class="tip-target" data-tip="legal_rep_kyogisho">上記法定代理人　{{ sg.info.repRole }}</span><br>
+              {{ sg.info.repAddr }}<br>
+              {{ sg.info.repName }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span>
+              <template v-if="sg.info.repRole === '親権者' && sg.info.rep2Name"><br>上記法定代理人　親権者<br>{{ sg.info.rep2Addr }}<br>{{ sg.info.rep2Name }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span></template>
+            </template>
+            <template v-else-if="sg.info.status === 'curatee' && sg.info.repName">
+              {{ sg.person.name }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span><br>
+              <span class="tip-target" data-tip="legal_curatee">上記の者の同意者　{{ sg.info.repRole }}</span><br>
+              {{ sg.info.repAddr }}<br>
+              {{ sg.info.repName }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span>
+            </template>
+            <template v-else>{{ sg.person.name }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span></template>
+          </div>
+        </div>
+
+        <template v-else-if="docType === 'haigusha'">
+          <div v-if="!haigushaGroups.length" class="paper doc-paper"><div class="doc-note">配偶者居住権を設定する建物が、ありません。「作成する書類」の配偶者居住権の欄で、建物を選んでください。</div></div>
+          <template v-for="g in haigushaGroups" :key="g.key">
+            <div class="paper doc-paper haigusha-paper">
+              <div class="doc-title">登　記　申　請　書</div>
+              <div v-for="w in g.warnings" :key="w" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ {{ w }}</div>
+              <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('登記申請書について', [(g.first.timing === 'same' ? '相続登記の申請書のあとに、続けて（連件で）提出します。所有者（義務者）の登記識別情報は、相続登記と同時に申請するため、まだ通知されていません。扱いは、法務局に確認してください。' : '相続登記が済んでから、別に申請します。所有者（義務者）の登記識別情報は、相続登記で通知されたものを使います。登記簿上の所有者の住所・氏名が変わっているときは、先に、変更の登記が必要です。'), (g.many ? '複数の建物を、1通にまとめています（同じ登記所・原因・存続期間・特約・所有者の建物。不動産登記令4条ただし書）。まとめたくないときは、「作成する書類」で、チェックを外してください。' : '')].concat(g.notes))">？</button></div>
+              <table class="touki-table">
+                <tr><th>登記の目的</th><td>{{ g.first.purpose }}</td></tr>
+                <tr><th>原　　因</th><td>{{ g.first.causeText }}</td></tr>
+                <tr><th>存続期間</th><td>{{ g.first.termText }}</td></tr>
+                <tr v-if="g.first.special"><th>特　　約</th><td>第三者に居住建物の使用又は収益をさせることができる</td></tr>
+                <tr><th>権 利 者</th><td>{{ spouse.addr }}<br>{{ spouse.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template></td></tr>
+                <tr><th>義 務 者</th><td><template v-for="o in g.first.owners" :key="o.id">{{ o.addr }}<br>{{ o.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template></td></tr>
+                <tr><th>添付情報</th><td>登記原因証明情報　<template v-if="g.first.kind !== 'karitoki'">登記識別情報　</template>印鑑証明書<template v-if="registration.agent.enabled">　代理権限証明情報</template></td></tr>
+                <tr><th>申請年月日・登記所</th><td>{{ registration.applicationDate }}申請　{{ g.first.office || '（管轄登記所未入力）' }}</td></tr>
+                <tr v-if="registration.agent.enabled"><th>代 理 人</th><td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki">印</span></td></tr>
+                <tr><th>課税価格</th><td>{{ g.valueMissing ? '（固定資産税評価額が未入力）' : '金' + yen(g.base) + '円' }}</td></tr>
+                <tr><th>登録免許税</th><td>{{ g.valueMissing ? '' : '金' + yen(g.tax) + '円（課税価格の1000分の2' + (g.many ? '。建物ごとに計算した合計' : '') + '）' }}</td></tr>
+                <tr><th>不動産の表示</th><td><div v-for="(ha, hi) in g.items" :key="ha.id" :style="hi ? 'margin-top:10px;' : ''"><template v-for="(ln, li) in ha.propLines" :key="li">{{ ln }}<br></template></div></td></tr>
+              </table>
+            </div>
+            <div class="paper doc-paper haigusha-paper">
+              <div class="doc-title">登 記 原 因 証 明 情 報</div>
+              <p class="kyo-p">１　登記申請情報の要項</p>
+              <p class="kyo-p">（１）登記の目的　{{ g.first.purpose }}<br>（２）登記の原因　{{ g.first.causeText }}<br>（３）存続期間　{{ g.first.termText }}<template v-if="g.first.special"><br>（４）特　　約　第三者に居住建物の使用又は収益をさせることができる</template></p>
+              <p class="kyo-p">（{{ g.first.special ? '５' : '４' }}）当事者<br>　　権利者　{{ spouse.addr }}　{{ spouse.name }}<br><template v-for="o in g.first.owners" :key="o.id">　　義務者　{{ o.addr }}　{{ o.name }}<br></template></p>
+              <p class="kyo-p">（{{ g.first.special ? '６' : '５' }}）不動産の表示<br><template v-for="ha in g.items" :key="ha.id"><template v-for="(ln, li) in ha.propLines" :key="li">　　{{ ln }}<br></template></template></p>
+              <p class="kyo-p">２　登記の原因となる事実又は法律行為</p>
+              <p v-if="g.first.kind === 'bunkatsu'" class="kyo-p">（１）{{ deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }}（被相続人）は死亡し、相続が開始した。<br>
+              （２）{{ g.buildingWord }}は、被相続人の財産に属し、被相続人の配偶者である{{ spouse.name }}は、相続開始の時、{{ g.buildingWord }}に居住していた。<br>
+              （３）{{ g.first.causeDate }}、被相続人の共同相続人全員は、遺産分割協議により、{{ spouse.name }}が{{ g.buildingWord }}につき配偶者居住権（存続期間：{{ g.first.termText }}<template v-if="g.first.special">。第三者に居住建物の使用又は収益をさせることができる</template>）を取得し、<template v-for="(o, oi) in g.first.owners" :key="o.id">{{ oi ? '、' : '' }}{{ o.name }}</template>が{{ g.buildingWord }}の所有権を取得することと定めた。</p>
+              <p v-else-if="g.first.kind === 'izo'" class="kyo-p">（１）遺言者{{ deceased.name }}（住所 {{ deceased.lastAddr }}）は、{{ g.first.contractDate }}付け遺言書のとおり、{{ g.buildingWord }}について、権利者（甲）{{ spouse.name }}に配偶者居住権を遺贈する旨の遺言をした。<br>
+              （２）遺言者{{ deceased.name }}は、{{ g.first.causeDate }}に死亡し、同日、上記（１）の遺言の効力が生じた。<br>
+              （３）権利者（甲）{{ spouse.name }}は、同日、配偶者居住権を取得した。</p>
+              <p v-else-if="g.first.kind === 'shiin'" class="kyo-p">（１）権利者（甲）{{ spouse.name }}と贈与者{{ deceased.name }}（住所 {{ deceased.lastAddr }}）は、{{ g.first.contractDate }}、{{ g.buildingWord }}について、贈与者{{ deceased.name }}の死亡によって効力が生じる、権利者（甲）に配偶者居住権を設定する旨の贈与契約（死因贈与契約）を締結した。<br>
+              （２）贈与者{{ deceased.name }}は、{{ g.first.causeDate }}に死亡し、同日、上記（１）の死因贈与の効力が生じた。<br>
+              （３）権利者（甲）{{ spouse.name }}は、同日、配偶者居住権を取得した。</p>
+              <p v-else class="kyo-p">（１）権利者（甲）{{ spouse.name }}と贈与者{{ deceased.name }}（住所 {{ deceased.lastAddr }}）は、{{ g.first.contractDate }}、{{ g.buildingWord }}について、贈与者{{ deceased.name }}の死亡の時を始期として、権利者（甲）に配偶者居住権を設定する旨の贈与契約を締結した。<br>
+              （２）よって、権利者（甲）は、贈与者{{ deceased.name }}の死亡の時を始期とする配偶者居住権の設定を受けた。</p>
+              <p class="kyo-p">よって、上記のとおり、{{ g.first.kind === 'karitoki' ? '始期付の' : '' }}配偶者居住権が設定された。</p>
+              <p class="kyo-p">上記登記原因のとおり相違ありません。</p>
+              <p class="kyo-p">{{ registration.applicationDate }}</p>
+              <div class="touki-person">権利者　{{ spouse.addr }}　{{ spouse.name }}　<span class="seal-mark" data-tip="seal_toki">印</span></div>
+              <div v-for="o in g.first.owners" :key="o.id" class="touki-person">義務者　{{ o.addr }}　{{ o.name }}　<span class="seal-mark" data-tip="seal_toki">印</span></div>
+              <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('登記原因証明情報について', ['法務局のホームページの記載例と見比べて、確認してください。', g.first.kind === 'bunkatsu' ? '遺産分割協議書に、上記の事項（存続期間・当事者・不動産の表示など）が書かれていれば、遺産分割協議書を、登記原因証明情報として、添付することもできます（登記所に確認）。' : '', 'この書面の作成日には、登記申請書の申請年月日と同じ日付が入ります。'].concat(g.notes))">？</button></div>
+            </div>
+          </template>
+        </template>
+
+        <div v-else-if="docType === 'ininjo'" class="paper doc-paper">
+          <div class="doc-title" style="margin-bottom:30px;">委任状</div>
+          <p style="text-align:right;" data-tip="date_ininjo">{{ filing.delegationDate }}</p>
+          <p style="margin:20px 0;">私は、下記の者を代理人と定め、下記委任事項に関する一切の権限を委任します。</p>
+          <div class="ininjo-block">
+            <div class="ininjo-block-title">代理人</div>
+            <div>住所　{{ filing.agentOffice || creator.agentAddr || '（未入力）' }}</div>
+            <div>氏名　{{ creator.agentName || '（未入力）' }}</div>
+          </div>
+          <div class="ininjo-block">
+            <div class="ininjo-block-title">委任事項</div>
+            <div>一、{{ filing.delegationMatter }}</div>
+          </div>
+          <div class="ininjo-block">
+            <div class="ininjo-block-title">委任者</div>
+            <div>住所　{{ applicantPerson ? applicantPerson.addr : '（相続人欄で「申出人」を選択してください）' }}</div>
+            <div>氏名　{{ applicantPerson ? applicantPerson.name : '' }}　　　　　　　　　　<span class="seal-mark" data-tip="seal_ininjo">㊞</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 書類の画面の、印刷されない説明（「？」を押したときだけ出す） -->
+  <div v-if="paperNote.open" class="modal-backdrop" role="dialog" aria-modal="true" :aria-label="paperNote.title" @click.self="closePaperNote">
+    <div class="modal-box help-modal paper-note-modal">
+      <div class="modal-title">？　{{ paperNote.title }}</div>
+      <div class="paper-note-badge">この説明は、画面で確認するためのものです。書類には印刷されません。</div>
+      <ul class="modal-list"><li v-for="(l, i) in paperNote.lines" :key="i" v-html="helpHtml({ raw: paperNote.html }, l)"></li></ul>
+      <div class="modal-actions"><button class="btn btn-primary" @click="closePaperNote">閉じる</button></div>
+    </div>
+  </div>
+
+  <!-- 相続人にならない方がいるときの注意（死亡年月日などを入力した結果） -->
+  <div v-if="notice.open" class="modal-backdrop" role="alertdialog" aria-modal="true" :aria-label="notice.title" @click.self="closeNotice">
+    <div class="modal-box help-modal">
+      <div class="modal-title">⚠ {{ notice.title }}</div>
+      <ul class="modal-list"><li v-for="(l, i) in notice.lines" :key="i">{{ l }}</li></ul>
+      <div class="modal-actions"><button class="btn btn-primary" @click="closeNotice">確認しました</button></div>
+    </div>
+  </div>
+
+  <!-- 「？」の解説（画面上部の「？」ボタンで開く）。分類 → テーマ → 項目を、セレクトボックスで選んで読む。使い方・各タブの入力のしかた・注意書き・手続の手引きを、まとめている -->
+  <div v-if="tipsOpen" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="使い方・解説" @click.self="closeTips">
+    <div class="modal-box help-modal tips-modal help-unified">
+      <div class="modal-title">？　使い方・解説</div>
+      <div class="help-selects">
+        <label class="sel-label">分類
+          <select class="nav-select" v-model="helpCat" @change="onHelpCatChange" aria-label="分類">
+            <option v-for="c in helpCats" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </label>
+        <label class="sel-label">テーマ
+          <select class="nav-select" v-model.number="helpTheme" @change="onHelpThemeChange" aria-label="テーマ">
+            <option v-for="(t, i) in helpThemes" :key="i" :value="i">{{ t.name }}</option>
+          </select>
+        </label>
+        <label v-if="helpThemeCur.items.length > 1" class="sel-label">項目
+          <select class="nav-select" v-model.number="helpItem" aria-label="項目">
+            <option v-for="(it, i) in helpThemeCur.items" :key="i" :value="i">{{ it.title }}{{ it.kind === 'general' ? '（一般論）' : (it.kind === 'exception' ? '（例外）' : '') }}</option>
+          </select>
+        </label>
+      </div>
+      <div v-if="helpLeaf" class="help-content tips-body">
+        <div class="tips-body-title">{{ helpLeaf.title }}</div>
+        <template v-for="(b, i) in helpLeaf.blocks" :key="i">
+          <div v-if="b.type === 'h'" class="reg-card-title" style="margin-top:12px;">{{ b.text }}</div>
+          <p v-else-if="b.type === 'p'" class="guide-p" v-html="helpHtml(b, b.text)"></p>
+          <ul v-else-if="b.type === 'list'" class="modal-list"><li v-for="(t, j) in b.items" :key="j" v-html="helpHtml(b, t)"></li></ul>
+          <ol v-else-if="b.type === 'ol'" class="modal-list"><li v-for="(t, j) in b.items" :key="j" v-html="helpHtml(b, t)"></li></ol>
+          <div v-else-if="b.type === 'table'" style="overflow-x:auto;">
+            <table class="alloc-table guide-table">
+              <tr><th v-for="(h, j) in b.head" :key="j">{{ h }}</th></tr>
+              <tr v-for="(r, j) in b.rows" :key="j"><td v-for="(c, k) in r" :key="k" v-html="helpHtml(b, c)"></td></tr>
+            </table>
+          </div>
+          <div v-else-if="b.type === 'note'" class="reg-note" v-html="helpHtml(b, b.text)"></div>
+          <div v-else-if="b.type === 'warn'" class="reg-note reg-warn" v-html="helpHtml(b, b.text)"></div>
+        </template>
+        <div v-if="helpLeaf.sources && helpLeaf.sources.length" class="guide-sources">
+          <div>出典（公表資料。押すと、別の画面で開きます）：</div>
+          <div v-for="(src, j) in helpLeaf.sources" :key="j"><a :href="src.url" target="_blank" rel="noopener noreferrer">{{ src.label }}</a></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" @click="closeTips">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 管理: 相続パターンの登録・編集、個体と履歴（手続をまたぐ人物・不動産の管理）。上部の「管理」ボタンで開く -->
+  <div v-if="manageOpen" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="管理" @click.self="closeManage">
+    <div class="modal-box help-modal manage-modal">
+      <div class="modal-title">管理</div>
+      <div class="help-selects">
+        <label class="sel-label">管理する内容
+          <select class="nav-select" v-model="manageTab" aria-label="管理する内容">
+            <option value="pattern">相続パターンの登録・編集</option>
+            <option value="ledger">個体・履歴（人物と不動産）</option>
+          </select>
+        </label>
+      </div>
+      <div v-show="manageTab === 'pattern'">
+      <div v-if="usesPatterns">
+        <div class="section pattern-panel">
+          <div v-if="multiPattern" style="overflow-x:auto;">
+            <table class="alloc-table pattern-table">
+              <tr><th>パターン</th><th>相続する人（権利承継者）</th><th v-if="needShares">相続する財産</th><th>作成書類</th><th></th></tr>
+              <tr v-for="pt in successorPatterns" :key="pt.id" :class="{ 'pattern-active': pt.id === activePatternId }">
+                <td><strong>{{ pt.name }}</strong></td>
+                <td>{{ patternHeirsText(pt) }}</td>
+                <td v-if="needShares">{{ patternAssetsText(pt) }}</td>
+                <td>{{ patternDocsText(pt) }}</td>
+                <td><button class="btn btn-outline btn-sm" :disabled="pt.id === activePatternId" @click="activePatternId = pt.id">{{ pt.id === activePatternId ? '編集中' : '編集' }}</button></td>
+              </tr>
+            </table>
+          </div>
+          <div class="reg-card" style="margin-top:10px;">
+            <div class="reg-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>{{ multiPattern ? '編集中のパターン：' + activePattern.name : '相続する人' }}</span>
+              <span v-if="multiPattern">
+                <button class="btn btn-primary btn-sm" @click="addPattern">＋ パターンを追加</button>
+                <button class="btn btn-outline btn-sm" @click="duplicatePattern">複製</button>
+                <button class="btn btn-danger btn-sm" :disabled="successorPatterns.length <= 1" @click="removePattern">削除</button>
+              </span>
+            </div>
+            <div v-if="multiPattern" class="form-group"><label>パターン名</label><input type="text" v-model="activePattern.name" placeholder="例：パターン1（長男が相続）"></div>
+            <div v-if="will.exists" class="form-group">
+              <label>取得の根拠（この相続パターンで、財産を取得する理由）</label>
+              <select :value="activePattern.basis || ''" @change="setPatternBasis(activePattern, $event.target.value)">
+                <option value="">遺言によらない（法定相続分・遺産分割協議）</option>
+                <option value="sozoku">遺言：「相続させる」旨の遺言（相続人が取得）</option>
+                <option value="izo">遺言：遺贈（相続人、または相続人以外の受遺者が取得）</option>
+              </select>
+              <div v-if="patternBasis(activePattern) === 'sozoku'" class="reg-note">登記の原因は「相続」です。遺産分割協議書と、相続人全員の印鑑証明書は要りません。取得する相続人が、単独で申請できます（遺言執行者がいるときは、遺言執行者も、法定代理人として申請できます。「遺言」タブで選びます）。割合を指定する遺言のときは、取得割合を入力します。</div>
+              <div v-else-if="patternBasis(activePattern) === 'izo'" class="reg-note">登記の原因は「遺贈」です。受遺者が相続人だけのときは、その相続人が単独で申請でき（令和5年4月1日から）、登録免許税は1000分の4です。相続人以外の受遺者が入るときは、共同申請（義務者は、遺言執行者。いないときは、相続人全員）で、登録免許税は1000分の20です。<span v-if="will.legatees.length === 0">相続人以外に遺贈するときは、「遺言」タブで、受遺者を入力してください。</span></div>
+            </div>
+            <div class="form-group">
+              <label>相続する人（権利承継者）にチェック</label>
+              <div class="heir-tree">
+                <div v-for="r in patternRows(activePattern)" :key="r.p.id" class="heir-row" :style="{ marginLeft: r.depth * 24 + 'px' }">
+                  <label class="chk heir-check">
+                    <input type="checkbox" :checked="r.selected" @change="setSucc(r.p, $event.target.checked)">
+                    <span><span v-if="r.dead">亡 </span>{{ r.p.role }} {{ r.p.name || '未入力' }}<span class="heir-check-word">　← {{ patternBasis(activePattern) === 'izo' ? '遺贈を受ける' : '相続する' }}</span><span v-if="r.legatee" class="reg-note">（相続人以外）</span><span v-if="r.dead" class="reg-note">（{{ r.p.death }}死亡・数次相続：この方の分を、下の相続人が承継）</span></span>
+                  </label>
+                  <input v-if="needShares && r.showShare" type="text" class="share-input" :value="getShare(activePattern, r.p)" @input="setShare(activePattern, r.p, $event.target.value)" placeholder="例：1/2、2分の1" aria-label="取得割合">
+                  <span v-if="needShares && r.showShare && shareInterpret(getShare(activePattern, r.p))" class="share-interp" :class="{ 'reg-warn': !parseShare(getShare(activePattern, r.p)) }">{{ shareInterpret(getShare(activePattern, r.p)) }}</span>
+                </div>
+                <span v-if="patternRows(activePattern).length === 0" class="reg-note">相続人が入力されていません。</span>
+              </div>
+            </div>
+            <div v-for="w in patternWarnings(activePattern)" :key="w" class="reg-note reg-warn">⚠ {{ w }}</div>
+            <template v-if="needShares && sharesStatus(activePattern).needed">
+              <div class="reg-note">共有で相続する場合の取得割合です。同じ親をもつ相続人どうしで、合計が1になるように入力します（数次相続では、亡くなった方の分を承継する相続人どうしで別に入力します）。被相続人が共有持分だけを持っていた不動産では、被相続人の持分をこの割合で分けた持分が登記申請書に記載されます。</div>
+              <div class="reg-note" :class="{ 'reg-warn': !sharesStatus(activePattern).ok }">
+                <template v-if="sharesStatus(activePattern).ok">✓ 取得割合の合計は 1 です。</template>
+                <template v-else>⚠ 取得割合の合計が 1 になっていません（現在：{{ sharesStatus(activePattern).total }}{{ sharesStatus(activePattern).missing ? '、未入力・不正な入力が' + sharesStatus(activePattern).missing + '件' : '' }}）。</template>
+                <button class="btn btn-outline btn-sm" style="margin-left:8px;" @click="splitEqually(activePattern)">均等に分ける</button>
+                <button v-if="canFillLegal(activePattern)" class="btn btn-outline btn-sm" style="margin-left:4px;" @click="fillLegalShares(activePattern)">法定相続分で入力</button>
+              </div>
+            </template>
+            <div v-if="needShares" class="reg-note">相続する財産は、「相続財産」タブで、どのパターンで相続するかを選びます。</div>
+            <div v-else-if="multiPattern" class="reg-note">相続関係説明図は、パターンごとに1通ずつ作られます（相続する人の組み合わせが同じパターンは、1通にまとまります）。</div>
+          </div>
+        </div>
+      </div>
+        <div v-if="!usesPatterns" class="reg-note">相続パターンは、相続関係説明図・遺産分割協議書・登記申請書を作るときに使います。「作成する書類」で、作る書類にチェックを入れてください。</div>
+      </div>
       <!-- 個体・履歴（人物と不動産を、手続をまたいで個体として管理し、時系列の履歴を残す） -->
-      <div v-if="activeInputTab === 'ledger' && ledgerView" class="ledger-tab">
+      <div v-if="manageTab === 'ledger' && ledgerView" class="ledger-tab">
         <div class="section">
           <div class="section-title">人物（被相続人・相続人）</div>
           <div class="reg-note">手続をまたいで、同じ人は同じ人として管理します（被相続人を追加するときに、同じ人を引き継ぎます）。転居・改姓などは、日付をつけて履歴に残せます。</div>
@@ -1445,515 +2430,7 @@
           </div>
         </div>
       </div>
-
-      <!-- 手続の手引き（戸籍の集め方・申出の方法・代理人・再交付・提出先ごとの要件。文章は js/guide.js） -->
-      <div v-if="activeInputTab === 'guide'" class="guide-tab">
-        <div class="section">
-          <div class="section-title">手続の手引き　<span style="font-weight:400;font-size:12px;">確認日：{{ guide.asOf }}</span></div>
-          <div class="reg-note" v-html="guideHtml(guide.intro)"></div>
-          <div class="toolbar">
-            <button class="btn btn-outline btn-sm" @click="guideToggleAll(true)">すべて開く</button>
-            <button class="btn btn-outline btn-sm" @click="guideToggleAll(false)">すべて閉じる</button>
-          </div>
-          <details v-for="s in guide.sections" :key="s.id" class="reg-card guide-sec">
-            <summary><strong>{{ s.title }}</strong></summary>
-            <template v-for="(b, i) in s.blocks" :key="i">
-              <div v-if="b.type === 'h'" class="reg-card-title" style="margin-top:12px;">{{ b.text }}</div>
-              <p v-else-if="b.type === 'p'" class="guide-p" v-html="guideHtml(b.text)"></p>
-              <ul v-else-if="b.type === 'list'" class="guide-list"><li v-for="(t, j) in b.items" :key="j" v-html="guideHtml(t)"></li></ul>
-              <ol v-else-if="b.type === 'ol'" class="guide-list"><li v-for="(t, j) in b.items" :key="j" v-html="guideHtml(t)"></li></ol>
-              <div v-else-if="b.type === 'table'" style="overflow-x:auto;">
-                <table class="alloc-table guide-table">
-                  <tr><th v-for="(h, j) in b.head" :key="j">{{ h }}</th></tr>
-                  <tr v-for="(r, j) in b.rows" :key="j"><td v-for="(c, k) in r" :key="k" v-html="guideHtml(c)"></td></tr>
-                </table>
-              </div>
-              <div v-else-if="b.type === 'note'" class="reg-note" v-html="guideHtml(b.text)"></div>
-              <div v-else-if="b.type === 'warn'" class="reg-note reg-warn" v-html="guideHtml(b.text)"></div>
-            </template>
-            <div class="guide-sources">
-              <div>出典（公表資料。押すと、別の画面で開きます）：</div>
-              <div v-for="(src, j) in s.sources" :key="j"><a :href="src.url" target="_blank" rel="noopener noreferrer">{{ src.label }}</a></div>
-            </div>
-          </details>
-        </div>
-      </div>
-    </div>
-
-    <!-- プレビュー画面 -->
-    <div v-if="currentView === 'preview'" class="view">
-      <div class="toolbar">
-        <button class="btn btn-outline btn-large" @click="backToInput">← 入力欄に戻る</button>
-        <label v-if="docType === 'setsumeizu'" class="copies-toolbar">印刷通数
-          <input type="number" min="1" max="99" class="copies-input" v-model.number="docs.setsumeizuCopies" @blur="docs.setsumeizuCopies = clampCopies(docs.setsumeizuCopies)"> 通ずつ
-        </label>
-        <label v-else-if="docType === 'kyogisho'" class="copies-toolbar">印刷通数
-          <input type="number" min="1" max="99" class="copies-input" v-model.number="docs.kyogishoCopies" @blur="docs.kyogishoCopies = clampCopies(docs.kyogishoCopies)"> 通
-        </label>
-        <button class="btn btn-success btn-large" @click="printDiagram">{{ printCopies > 1 ? '印刷（' + printCopies + '通）' : '印刷' }}</button>
-        <select v-if="docType === 'setsumeizu' && successorPatterns.length > 1" :value="activePatternId"
-                @change="changePreviewPattern($event.target.value)" style="align-self:center; padding:6px 8px;">
-          <option v-for="pt in successorPatterns" :key="pt.id" :value="pt.id">{{ pt.name }}</option>
-        </select>
-      </div>
-      <div v-if="(docType === 'ichiranzu' || docType === 'setsumeizu') && totalPages > 1" class="toolbar" style="margin-top:-8px;">
-        <button class="btn btn-outline btn-sm" :disabled="currentPage === 0" @click="prevPage">← 前のページ</button>
-        <span style="align-self:center; font-size:13px; color:var(--text-secondary);">{{ currentPage + 1 }} / {{ totalPages }} ページ</span>
-        <button class="btn btn-outline btn-sm" :disabled="currentPage === totalPages - 1" @click="nextPage">次のページ →</button>
-      </div>
-      <div class="preview-container">
-        <!-- 法定相続情報一覧図・相続関係説明図（SVG、複数ページ分） -->
-        <div v-if="docType === 'ichiranzu' || docType === 'setsumeizu'">
-          <div v-for="(page, idx) in renderedPages" :key="idx" class="paper" v-show="idx === currentPage" :class="{ 'print-page': true }">
-            <svg :id="'chart-' + idx" viewBox="0 0 694 890" xmlns="http://www.w3.org/2000/svg"></svg>
-          </div>
-        </div>
-
-        <!-- 申出書（HTML） -->
-        <div v-else-if="docType === 'moshidesho'" class="paper doc-paper">
-          <div class="doc-title">法定相続情報一覧図の保管及び交付の申出書</div>
-          <div class="doc-subtitle">（補完年月日　令和　　年　　月　　日）</div>
-          <table class="moshidesho-table">
-            <tr>
-              <th>申出年月日</th>
-              <td><span data-tip="date_moshidesho">{{ filing.applicationDate }}</span></td>
-            </tr>
-            <tr>
-              <th>被相続人の表示</th>
-              <td>
-                氏名　{{ deceased.name }}<br>
-                最後の住所　{{ deceased.lastAddr }}<br>
-                生年月日　{{ deceased.birth }}　　死亡年月日　{{ deceased.death }}
-              </td>
-            </tr>
-            <tr>
-              <th>申出人の表示</th>
-              <td>
-                住所　{{ applicantPerson ? applicantPerson.addr : '（相続人欄で「申出人」を選択してください）' }}<br>
-                氏名　<span class="tip-target" data-tip="seal_moshidesho">{{ applicantPerson ? applicantPerson.name : '' }}</span><br>
-                連絡先　{{ filing.applicantContact }}<br>
-                被相続人との続柄　（　{{ applicantPerson ? applicantPerson.role.replace(/[（）]/g,'') : '' }}　）
-              </td>
-            </tr>
-            <tr v-if="creator.isAgentMode">
-              <th>代理人の表示</th>
-              <td>
-                住所（事務所）　{{ filing.agentOffice || creator.agentAddr }}<br>
-                氏名　<span class="tip-target" data-tip="seal_moshidesho">{{ creator.agentName }}</span><br>
-                連絡先<br>
-                申出人との関係　{{ filing.agentRelation === 'legal' ? '☑' : '□' }}法定代理人　{{ filing.agentRelation === 'delegate' ? '☑' : '□' }}委任による代理人
-              </td>
-            </tr>
-            <tr>
-              <th>利用目的</th>
-              <td>
-                {{ filing.purposeRealEstate ? '☑' : '□' }}不動産登記　　{{ filing.purposeBankAccount ? '☑' : '□' }}預貯金の払戻し<br>
-                {{ filing.purposePension ? '☑' : '□' }}年金等手続き　　{{ filing.purposeTax ? '☑' : '□' }}相続税の申告<br>
-                {{ filing.purposeOtherChecked ? '☑' : '□' }}その他（　{{ filing.purposeOtherText }}　）
-              </td>
-            </tr>
-            <tr>
-              <th>必要な写しの通数<br>・交付方法</th>
-              <td>
-                {{ filing.copies }}通　　（{{ filing.deliveryMethod === 'window' ? '☑窓口で受取　□郵送' : '□窓口で受取　☑郵送' }}）
-              </td>
-            </tr>
-            <tr>
-              <th>被相続人名義の<br>不動産の有無</th>
-              <td>
-                {{ filing.hasRealEstate ? '☑有' : '□有' }}　{{ !filing.hasRealEstate ? '☑無' : '□無' }}　（有の場合、不動産所在事項又は不動産番号を以下に記載）<br>
-                <template v-if="filing.hasRealEstate">
-                  <template v-for="(ln, i) in moshideRealEstateLines" :key="i">{{ ln }}<br></template>
-                  <template v-if="filing.realEstateInfo">{{ filing.realEstateInfo }}</template>
-                </template>
-              </td>
-            </tr>
-            <tr>
-              <th>申出先登記所の種別</th>
-              <td>
-                {{ filing.officeBasis === 'honseki' ? '☑' : '□' }}被相続人の本籍地　　{{ filing.officeBasis === 'lastAddress' ? '☑' : '□' }}被相続人の最後の住所地<br>
-                {{ filing.officeBasis === 'applicantAddress' ? '☑' : '□' }}申出人の住所地　　{{ filing.officeBasis === 'realEstate' ? '☑' : '□' }}被相続人名義の不動産の所在地
-              </td>
-            </tr>
-          </table>
-          <p class="doc-note">
-            上記被相続人の法定相続情報一覧図を別添のとおり提出し、上記通数の法定相続情報一覧図の写しの交付を申出します。交付を受けた法定相続情報一覧図の写しについては、被相続人の死亡に起因する相続手続及び年金等手続においてのみ使用し、その他の用途には使用しません。<br>
-            申出の日から3か月以内に法定相続情報一覧図の写し及び返却書類を受け取らない場合は、廃棄して差し支えありません。
-          </p>
-          <p class="doc-office">
-            {{ filing.officeName || '〇〇（地方）法務局　〇〇支局・出張所' }}　　宛
-          </p>
-        </div>
-
-        <!-- 委任状（HTML） -->
-        <!-- 登記申請書（相続による所有権移転／持分移転）。(相続パターン × 管轄登記所)ごとに1通 -->
-        <div v-else-if="docType === 'touki'">
-          <div v-if="applications.length === 0" class="paper doc-paper">
-            <div class="doc-note">登記申請書の対象となる不動産が入力されていません。入力画面の「不動産」で不動産を追加してください。</div>
-          </div>
-          <div v-for="(ap, ai) in applications" :key="ap.key" class="paper doc-paper print-page">
-            <div class="doc-title">登 記 申 請 書</div>
-            <div class="doc-note no-print" style="text-align:right;">（{{ ai + 1 }}／{{ applications.length }}通　{{ ap.pattern.name }}）</div>
-            <div v-if="ap.shareStatus.needed && !ap.shareStatus.ok" class="doc-note no-print" style="color:var(--danger);">⚠ 持分の合計が 1 になっていません。入力画面の「相続パターン」を確認してください。</div>
-            <div v-if="ap.causeLines.length > 1" class="doc-note no-print">数次相続で、中間の相続人（亡くなった方）を省略して、最終の相続人へ直接申請する書き方です。原因欄は、最初の被相続人の死亡日と中間の相続人の氏名、続けて中間の相続人の死亡日の順に書きます（法務局の記載例）。</div>
-            <div v-if="ap.hasDeadOwner" class="doc-note no-print" style="color:var(--danger);">⚠ 亡くなった相続人（亡〇〇）も名義人にする登記申請書です。亡くなった方の名義にする登記の書き方は、管轄の法務局で確認してください。続けて、その方の持分を相続人へ移す登記申請書（「○○持分全部移転」）も申請します。</div>
-            <div v-if="ap.isStep2" class="doc-note no-print">この登記申請書は、亡{{ ap.decedentName }}の持分を、その相続人へ移す登記申請書です。亡{{ ap.decedentName }}を名義人にする登記申請書と合わせて提出します。</div>
-            <table class="moshidesho-table">
-              <tr><th>登記の目的</th><td>{{ ap.purpose }}</td></tr>
-              <tr><th>原　　因</th><td><template v-for="(ln, li) in ap.causeLines" :key="li">{{ ln }}<br></template></td></tr>
-              <tr>
-                <th>相 続 人</th>
-                <td>
-                  （被相続人　{{ ap.decedentName }}）
-                  <div v-for="a in ap.owners" :key="a.id" class="touki-person">
-                    <template v-if="isDeadOwner(a)">
-                      {{ a.addr }}<br>
-                      <template v-if="acqShareLabel(ap, a)">{{ acqShareLabel(ap, a) }}　</template>亡 {{ a.name }}（{{ a.death }}死亡）<br>
-                    </template>
-                    <template v-else>
-                    {{ a.addr }}<br>
-                    <template v-if="applicantInfo(a).juminCode">（住民票コード{{ applicantInfo(a).juminCode }}）<br></template>
-                    （申請人）<template v-if="acqShareLabel(ap, a)">{{ acqShareLabel(ap, a) }}　</template>
-                    <template v-if="hasLegalRep(a)">
-                      <span class="tip-target" :data-tip="applicantInfo(a).status === 'minor' ? 'legal_minor' : 'legal_ward'">{{ legalLabel(applicantInfo(a).status) }}</span>　{{ a.name }}<br>
-                      　　　上記法定代理人　{{ applicantInfo(a).repRole }}<br>
-                      　　　{{ applicantInfo(a).repAddr }}<br>
-                      　　　{{ applicantInfo(a).repName }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br>
-                      　　　<template v-if="applicantInfo(a).repRole === '親権者' && applicantInfo(a).rep2Name">　　　上記法定代理人　親権者<br>　　　{{ applicantInfo(a).rep2Addr }}<br>　　　{{ applicantInfo(a).rep2Name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template>
-                    </template>
-                    <template v-else>{{ a.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template>
-                    <span class="touki-sub">氏名ふりがな　{{ applicantInfo(a).kana }}<br>
-                    生年月日　{{ a.birth }}<br>
-                    <template v-if="registration.useNationality">国籍等　{{ applicantInfo(a).nationality }}<br></template>
-                    メールアドレス　{{ applicantInfo(a).email || 'なし' }}</span>
-                    </template>
-                  </div>
-                  <div v-if="ap.owners.length === 0" class="touki-person">（相続人が選択されていません）</div>
-                  <div class="touki-person">連絡先の電話番号　{{ registration.contact }}</div>
-                </td>
-              </tr>
-              <tr v-if="registration.agent.enabled">
-                <th>代 理 人</th>
-                <td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki_agent">印</span></td>
-              </tr>
-              <tr>
-                <th>添付情報</th>
-                <td>
-                  <span class="tip-target" data-tip="att_genin">登記原因証明情報</span>{{ registration.lawNumber ? '（法定相続情報番号 ' + registration.lawNumber + '）' : '' }}
-                  <template v-if="!ap.allJumin">　<span class="tip-target" data-tip="att_jusho">住所証明情報</span><template v-if="ap.juminPartial">（{{ ap.juminMissingNames.join('、') }}の分）</template></template>
-                  <template v-if="registration.useNationality">　<span class="tip-target" data-tip="att_kokuseki">国籍等を証する情報</span></template>
-                  <template v-if="registration.agent.enabled || ap.hasLegalRep">　<span class="tip-target" data-tip="att_dairi">代理権限証明情報</span></template>
-                </td>
-              </tr>
-              <tr><th></th><td>{{ registration.noIdentifier ? '☑' : '□' }}登記識別情報の通知を希望しません。</td></tr>
-              <tr>
-                <th>申請年月日・<br>登記所</th>
-                <td><span data-tip="date_toki">{{ registration.applicationDate }}申請</span>　{{ ap.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
-              </tr>
-              <tr v-if="!ap.tax.allExempt">
-                <th><span class="tip-target" data-tip="att_hyoka">課税価格</span></th>
-                <td>{{ ap.tax.unknown ? '金〇円（評価額・持分が未入力の不動産があります）' : '金' + yen(ap.tax.base) + '円' }}</td>
-              </tr>
-              <tr>
-                <th><span class="tip-target" data-tip="tax_exempt">登録免許税</span></th>
-                <td>
-                  <template v-if="ap.tax.unknown">金〇円</template>
-                  <template v-else-if="ap.tax.allExempt">{{ exemptClauseText(ap.tax) }}</template>
-                  <template v-else>金{{ yen(ap.tax.tax) }}円</template>
-                  <div v-if="!ap.tax.unknown && !ap.tax.allExempt && ap.tax.exemptProps.length > 0" class="doc-note">
-                    ※ 租税特別措置法第84条の2の3第2項により非課税の土地（課税価格に含めていません）：{{ ap.tax.exemptProps.map(x => x.location + ' ' + x.lotNo).join('、') }}
-                  </div>
-                  <div v-if="!ap.tax.unknown && !ap.tax.allExempt && ap.tax.clause1Props.length > 0" class="doc-note">
-                    ※ 租税特別措置法第84条の2の3第1項により、亡くなった相続人の名義にする分は非課税（課税価格に含めていません）：{{ ap.tax.clause1Props.map(x => x.location + ' ' + x.lotNo).join('、') }}
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <th>不動産の表示</th>
-                <td>
-                  <div v-for="pr in ap.properties" :key="pr.id" class="touki-prop">
-                    <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
-                    <template v-if="propertyShareText(ap, pr)">{{ propertyShareText(ap, pr) }}<br></template>
-                  </div>
-                </td>
-              </tr>
-            </table>
-            <div class="doc-note no-print" style="margin-top:8px;">課税価格の内訳（印刷されません）：<template v-for="l in ap.taxLines" :key="l.id"><br>・{{ l.name }}　{{ l.text || '（評価額が未入力です）' }}{{ l.exempt ? '　→ 非課税（100万円以下の土地）' : '' }}</template></div>
-            <div class="doc-note no-print" data-tip="keiin" style="margin-top:8px;">ℹ 複数枚になる場合の契印について（カーソルを重ねて確認）</div>
-            <div v-if="docEnabled.setsumeizu" class="doc-note no-print">
-              添付する相続関係説明図：「{{ ap.pattern.name }}」（この登記申請書の申請人と、相続関係説明図の〔相続人〕は一致します）
-              <button class="btn btn-outline btn-sm" @click="openDiagramForApplication(ap)">相続関係説明図を表示</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 登記申請の委任状（委任者は法定相続情報一覧図の申出人ではなく、登記の申請人）。登記申請書1通につき1通 -->
-        <div v-else-if="docType === 'toukiIninjo'">
-          <div v-if="applications.length === 0" class="paper doc-paper">
-            <div class="doc-note">対象の不動産が入力されていません。入力画面の「不動産」で追加してください。</div>
-          </div>
-          <div v-for="(ap, ai) in applications" :key="ap.key" class="paper doc-paper print-page">
-            <div class="doc-title">委 任 状</div>
-            <div class="doc-note no-print" style="text-align:right;">（{{ ai + 1 }}／{{ applications.length }}通　登記申請書{{ ai + 1 }}に対応）</div>
-            <p class="kyo-p" style="text-align:right;" data-tip="date_toki_ininjo">{{ registration.delegationDate }}</p>
-            <p class="kyo-p">私は、{{ registration.agent.address }}　{{ registration.agent.name }}　を代理人と定め、次の権限を委任します。</p>
-            <p class="kyo-p">
-              １　下記の登記に関し、登記申請書を作成すること及び当該登記の申請に必要な書面と共に登記申請書を管轄登記所に提出すること<br>
-              ２　登記が完了した後に通知される登記識別情報通知書及び登記完了証を受領すること<br>
-              ３　登記の申請に不備がある場合に、当該登記の申請を取下げ、又は補正すること<br>
-              ４　登記に係る登録免許税の還付金を受領すること<br>
-              ５　上記１から４までのほか、下記の登記の申請に関し必要な一切の権限
-            </p>
-            <div v-for="a in ap.acquirers" :key="a.id" class="touki-person">
-              <span v-if="a === ap.acquirers[0]">委任者　</span>{{ a.addr }}<br>
-              <template v-if="hasLegalRep(a)">
-                {{ legalLabel(applicantInfo(a).status) }}　{{ a.name }}<br>
-                上記法定代理人　{{ applicantInfo(a).repRole }}<br>
-                {{ applicantInfo(a).repAddr }}<br>
-                {{ applicantInfo(a).repName }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span>
-                <template v-if="applicantInfo(a).repRole === '親権者' && applicantInfo(a).rep2Name"><br>上記法定代理人　親権者<br>{{ applicantInfo(a).rep2Addr }}<br>{{ applicantInfo(a).rep2Name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></template>
-              </template>
-              <template v-else>{{ a.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></template>
-            </div>
-            <p class="kyo-p" style="text-align:center;">記</p>
-            <table class="moshidesho-table">
-              <tr><th>登記の目的</th><td>{{ ap.purpose }}</td></tr>
-              <tr><th>原　　因</th><td><template v-for="(ln, li) in ap.causeLines" :key="li">{{ ln }}<br></template></td></tr>
-              <tr>
-                <th>相 続 人</th>
-                <td>
-                  （被相続人　{{ ap.decedentName }}）
-                  <div v-for="a in ap.owners" :key="a.id" class="touki-person">
-                    {{ a.addr }}<br>
-                    <template v-if="acqShareLabel(ap, a)">{{ acqShareLabel(ap, a) }}　</template>{{ ownerName(a) }}
-                  </div>
-                </td>
-              </tr>
-              <tr>
-                <th>不動産の表示</th>
-                <td>
-                  <div v-for="pr in ap.properties" :key="pr.id" class="touki-prop">
-                    <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
-                    <template v-if="propertyShareText(ap, pr)">{{ propertyShareText(ap, pr) }}<br></template>
-                  </div>
-                </td>
-              </tr>
-            </table>
-          </div>
-        </div>
-
-        <!-- 遺産分割協議書。分割する不動産は登記申請書の不動産と同じ -->
-        <!-- 共有者である相続人の住所変更（更正）登記申請書。相続登記より先に、続けて申請する。代理人に依頼するときは、委任状も付ける -->
-        <div v-else-if="docType === 'jusho'">
-          <div v-if="jushoApplications.length === 0" class="paper doc-paper">
-            <div class="doc-note">住所変更（更正）の対象がありません。入力画面の「相続財産」で、共有持分を相続する不動産に、すでに共有者として登記されている相続人を選んでください。</div>
-          </div>
-          <template v-for="(ja, ji) in jushoApplications" :key="ja.key">
-            <div class="paper doc-paper print-page">
-              <div class="doc-title">登 記 申 請 書</div>
-              <div class="doc-note no-print" style="text-align:right;">（{{ ji + 1 }}／{{ jushoApplications.length }}通　{{ ja.person.name }}の住所{{ ja.kind === 'correct' ? '更正' : '変更' }}）</div>
-              <div class="doc-note no-print">相続登記の申請書より先に、続けて（連件で）提出します。<template v-if="ja.kind === 'correct'">住所更正は、登記簿の住所が誤っていたときの登記です。同じ人であることを示す書類が、さらに必要になることがあるので、管轄の法務局で確認してください。</template></div>
-              <table class="moshidesho-table">
-                <tr><th>登記の目的</th><td>{{ ja.purpose }}</td></tr>
-                <tr><th>原　　因</th><td>{{ ja.cause }}</td></tr>
-                <tr><th>{{ ja.afterLabel }}</th><td>共有者　住所　{{ ja.person.addr }}</td></tr>
-                <tr>
-                  <th>申 請 人</th>
-                  <td>
-                    （登記名義人）<br>{{ ja.person.addr }}<br>{{ ja.person.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br>
-                    連絡先の電話番号　{{ registration.contact }}
-                  </td>
-                </tr>
-                <tr v-if="registration.agent.enabled">
-                  <th>代 理 人</th>
-                  <td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki_agent">印</span></td>
-                </tr>
-                <tr>
-                  <th>添付情報</th>
-                  <td><span class="tip-target" data-tip="att_genin">登記原因証明情報</span>（住民票の写しなど）<template v-if="registration.agent.enabled">　<span class="tip-target" data-tip="att_dairi">代理権限証明情報</span></template></td>
-                </tr>
-                <tr>
-                  <th>申請年月日・<br>登記所</th>
-                  <td><span data-tip="date_toki">{{ registration.applicationDate }}申請</span>　{{ ja.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
-                </tr>
-                <tr><th><span class="tip-target" data-tip="tax_general">登録免許税</span></th><td>金{{ yen(ja.tax) }}円（不動産{{ ja.properties.length }}個 × 1,000円）</td></tr>
-                <tr>
-                  <th>不動産の表示</th>
-                  <td>
-                    <div v-for="pr in ja.properties" :key="pr.id" class="touki-prop">
-                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
-                    </div>
-                  </td>
-                </tr>
-              </table>
-            </div>
-            <div v-if="registration.agent.enabled" class="paper doc-paper print-page">
-              <div class="doc-title">委 任 状</div>
-              <div class="doc-note no-print" style="text-align:right;">（{{ ji + 1 }}／{{ jushoApplications.length }}通　上の登記申請書に対応）</div>
-              <p class="kyo-p" style="text-align:right;" data-tip="date_toki_ininjo">{{ registration.delegationDate }}</p>
-              <p class="kyo-p">私は、{{ registration.agent.address }}　{{ registration.agent.name }}　を代理人と定め、次の権限を委任します。</p>
-              <p class="kyo-p">
-                １　下記の登記に関し、登記申請書を作成すること及び当該登記の申請に必要な書面と共に登記申請書を管轄登記所に提出すること<br>
-                ２　登記が完了した後に通知される登記完了証を受領すること<br>
-                ３　登記の申請に不備がある場合に、当該登記の申請を取下げ、又は補正すること<br>
-                ４　登記に係る登録免許税の還付金を受領すること<br>
-                ５　上記１から４までのほか、下記の登記の申請に関し必要な一切の権限
-              </p>
-              <div class="touki-person">委任者　{{ ja.person.addr }}<br>{{ ja.person.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></div>
-              <p class="kyo-p" style="text-align:center;">記</p>
-              <table class="moshidesho-table">
-                <tr><th>登記の目的</th><td>{{ ja.purpose }}</td></tr>
-                <tr><th>原　　因</th><td>{{ ja.cause }}</td></tr>
-                <tr>
-                  <th>不動産の表示</th>
-                  <td>
-                    <div v-for="pr in ja.properties" :key="pr.id" class="touki-prop">
-                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
-                    </div>
-                  </td>
-                </tr>
-              </table>
-            </div>
-          </template>
-        </div>
-
-        <div v-else-if="docType === 'kyogisho'" class="paper doc-paper" :class="{ 'kyo-draft': agreement.isDraft }">
-          <div class="doc-title">遺 産 分 割 協 議 書<template v-if="agreement.isDraft">（案）</template></div>
-          <div v-if="agreement.isDraft" class="doc-note no-print">ℹ 家庭裁判所に出す「案」として表示しています。署名・押印は、特別代理人が選任されたあとに行います。</div>
-          <div v-for="g in kyogishoGroups" :key="g.pattern.id">
-            <div v-if="g.shareStatus.needed && !g.shareStatus.ok" class="doc-note no-print" style="color:var(--danger);">⚠ 「{{ g.pattern.name }}」の持分の合計が 1 になっていません。</div>
-          </div>
-          <div v-for="w in legalWarnings" :key="w.text" class="doc-note no-print" :style="{ color: w.info ? 'var(--text-secondary)' : 'var(--danger)' }">{{ w.info ? 'ℹ' : '⚠' }} {{ w.text }}</div>
-          <p class="kyo-p">{{ deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }} の死亡によって開始した相続の共同相続人である{{ joinNames(kyogishoSigners.map(h => h.name || '〇〇')) }}は、本日、その相続財産について、次のとおり遺産分割の協議を行った。</p>
-          <div v-if="kyogishoGroups.length === 0" class="doc-note">分割する不動産が入力されていません。入力画面の「不動産」で追加してください。</div>
-          <div v-for="(g, gi) in kyogishoGroups" :key="g.pattern.id" class="kyo-article">
-            <p class="kyo-p">{{ zen(gi + 1) }}　相続財産のうち、下記の{{ kyoKindWord(g) }}は、{{ acquirerText(g) }}が相続する。</p>
-            <div v-for="pr in g.properties" :key="pr.id" class="touki-prop">
-              <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
-              <template v-if="pr.rightKind === 'share'">{{ kyoShareNote(g, pr) }}<br></template>
-            </div>
-            <template v-for="pr in g.properties" :key="'sr' + pr.id">
-              <p v-if="pr.spouseRight && pr.spouseRight.enabled && (pr.kind === 'building' || pr.kind === 'unit')" class="kyo-p">　上記建物について、被相続人の配偶者{{ spouse.name || '〇〇' }}は、配偶者居住権（存続期間：{{ spouseRightTermText(pr) }}<template v-if="pr.spouseRight.special">。第三者に居住建物の使用又は収益をさせることができる</template>）を取得し、{{ acquirerText(g) }}は、その負担付きで、上記建物の所有権を相続する。配偶者居住権の設定の登記手続には、相続人全員が協力する。</p>
-            </template>
-          </div>
-          <p v-if="kyogishoNos.other" class="kyo-p">{{ zen(kyogishoNos.other) }}　{{ agreement.otherAssets }}</p>
-          <p v-if="kyogishoNos.future" class="kyo-p">{{ zen(kyogishoNos.future) }}　上記以外の遺産及び後日判明した遺産は、{{ futureHeirName() }}が相続する。</p>
-          <p class="kyo-p">この協議を証するため、本遺産分割協議書を{{ zen(kyogishoSigners.length) }}通作成して、それぞれに署名、押印し、各自１通を保有するものとする。</p>
-          <p class="kyo-p" data-tip="date_kyogisho">{{ agreement.date }}</p>
-          <div v-for="sg in kyogishoSignerList" :key="sg.person.id" class="touki-person">
-            {{ sg.person.addr }}<br>
-            <template v-if="sg.info.status === 'minor' || sg.info.status === 'ward'">
-              {{ legalLabel(sg.info.status) }}　{{ sg.person.name }}<br>
-              <span class="tip-target" data-tip="legal_rep_kyogisho">上記法定代理人　{{ sg.info.repRole }}</span><br>
-              {{ sg.info.repAddr }}<br>
-              {{ sg.info.repName }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span>
-              <template v-if="sg.info.repRole === '親権者' && sg.info.rep2Name"><br>上記法定代理人　親権者<br>{{ sg.info.rep2Addr }}<br>{{ sg.info.rep2Name }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span></template>
-            </template>
-            <template v-else-if="sg.info.status === 'curatee' && sg.info.repName">
-              {{ sg.person.name }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span><br>
-              <span class="tip-target" data-tip="legal_curatee">上記の者の同意者　{{ sg.info.repRole }}</span><br>
-              {{ sg.info.repAddr }}<br>
-              {{ sg.info.repName }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span>
-            </template>
-            <template v-else>{{ sg.person.name }}　<span class="seal-mark" data-tip="seal_kyogisho">実印</span></template>
-          </div>
-        </div>
-
-        <template v-else-if="docType === 'haigusha'">
-          <div v-if="!haigushaApps.length" class="paper doc-paper"><div class="doc-note">配偶者居住権を設定する建物が、ありません。「相続財産」タブの建物（区分建物）で、「配偶者居住権を設定する」を選んでください。</div></div>
-          <template v-for="ha in haigushaApps" :key="ha.id">
-            <div class="paper doc-paper haigusha-paper">
-              <div class="doc-title">登　記　申　請　書</div>
-              <div v-for="w in ha.warnings" :key="w" class="doc-note no-print" style="color:var(--danger);">⚠ {{ w }}</div>
-              <div class="doc-note no-print">ℹ {{ ha.timing === 'same' ? '相続登記の申請書のあとに、続けて（連件で）提出します。所有者（義務者）の登記識別情報は、相続登記と同時に申請するため、まだ通知されていません。扱いは、法務局に確認してください。' : '相続登記が済んでから、別に申請します。所有者（義務者）の登記識別情報は、相続登記で通知されたものを使います。登記簿上の所有者の住所・氏名が変わっているときは、先に、変更の登記が必要です。' }}</div>
-              <table class="touki-table">
-                <tr><th>登記の目的</th><td>配偶者居住権設定</td></tr>
-                <tr><th>原　　因</th><td>{{ ha.causeDate }}遺産分割</td></tr>
-                <tr><th>存続期間</th><td>{{ ha.termText }}</td></tr>
-                <tr v-if="ha.special"><th>特　　約</th><td>第三者に居住建物の使用又は収益をさせることができる</td></tr>
-                <tr><th>権 利 者</th><td>{{ spouse.addr }}<br>{{ spouse.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template></td></tr>
-                <tr><th>義 務 者</th><td><template v-for="o in ha.owners" :key="o.id">{{ o.addr }}<br>{{ o.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template></td></tr>
-                <tr><th>添付情報</th><td>登記原因証明情報　登記識別情報　印鑑証明書<template v-if="registration.agent.enabled">　代理権限証明情報</template></td></tr>
-                <tr><th>申請年月日・登記所</th><td>{{ registration.applicationDate }}申請　{{ ha.office || '（管轄登記所未入力）' }}</td></tr>
-                <tr v-if="registration.agent.enabled"><th>代 理 人</th><td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki">印</span></td></tr>
-                <tr><th>課税価格</th><td>{{ ha.valueMissing ? '（固定資産税評価額が未入力）' : '金' + yen(ha.base) + '円' }}</td></tr>
-                <tr><th>登録免許税</th><td>{{ ha.valueMissing ? '' : '金' + yen(ha.tax) + '円（課税価格の1000分の2）' }}</td></tr>
-                <tr><th>不動産の表示</th><td><template v-for="(ln, li) in ha.propLines" :key="li">{{ ln }}<br></template></td></tr>
-              </table>
-            </div>
-            <div class="paper doc-paper haigusha-paper">
-              <div class="doc-title">登 記 原 因 証 明 情 報</div>
-              <p class="kyo-p">１　登記申請情報の要項</p>
-              <p class="kyo-p">（１）登記の目的　配偶者居住権設定<br>（２）登記の原因　{{ ha.causeDate }}遺産分割<br>（３）存続期間　{{ ha.termText }}<template v-if="ha.special"><br>（４）特　　約　第三者に居住建物の使用又は収益をさせることができる</template></p>
-              <p class="kyo-p">（{{ ha.special ? '５' : '４' }}）当事者<br>　　権利者　{{ spouse.addr }}　{{ spouse.name }}<br><template v-for="o in ha.owners" :key="o.id">　　義務者　{{ o.addr }}　{{ o.name }}<br></template></p>
-              <p class="kyo-p">（{{ ha.special ? '６' : '５' }}）不動産の表示<br><template v-for="(ln, li) in ha.propLines" :key="li">　　{{ ln }}<br></template></p>
-              <p class="kyo-p">２　登記の原因となる事実又は法律行為</p>
-              <p class="kyo-p">（１）{{ deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }}（被相続人）は死亡し、相続が開始した。<br>
-              （２）上記建物は、被相続人の財産に属し、被相続人の配偶者である{{ spouse.name }}は、相続開始の時、上記建物に居住していた。<br>
-              （３）{{ ha.causeDate }}、被相続人の共同相続人全員は、遺産分割協議により、{{ spouse.name }}が上記建物につき配偶者居住権（存続期間：{{ ha.termText }}<template v-if="ha.special">。第三者に居住建物の使用又は収益をさせることができる</template>）を取得し、<template v-for="(o, oi) in ha.owners" :key="o.id">{{ oi ? '、' : '' }}{{ o.name }}</template>が上記建物の所有権を取得することと定めた。</p>
-              <p class="kyo-p">よって、上記のとおり、配偶者居住権が設定された。</p>
-              <p class="kyo-p">上記登記原因のとおり相違ありません。</p>
-              <p class="kyo-p">{{ ha.causeDate }}　（またはこの書面の作成日）</p>
-              <div class="touki-person">権利者　{{ spouse.addr }}　{{ spouse.name }}　<span class="seal-mark" data-tip="seal_toki">印</span></div>
-              <div v-for="o in ha.owners" :key="o.id" class="touki-person">義務者　{{ o.addr }}　{{ o.name }}　<span class="seal-mark" data-tip="seal_toki">印</span></div>
-              <div class="doc-note no-print">ℹ 法務局のホームページの記載例と見比べて、確認してください。遺産分割協議書に、上記の事項（存続期間・当事者・不動産の表示など）が書かれていれば、遺産分割協議書を、登記原因証明情報として、添付することもできます（登記所に確認）。</div>
-            </div>
-          </template>
-        </template>
-
-        <div v-else-if="docType === 'ininjo'" class="paper doc-paper">
-          <div class="doc-title" style="margin-bottom:30px;">委任状</div>
-          <p style="text-align:right;" data-tip="date_ininjo">{{ filing.delegationDate }}</p>
-          <p style="margin:20px 0;">私は、下記の者を代理人と定め、下記委任事項に関する一切の権限を委任します。</p>
-          <div class="ininjo-block">
-            <div class="ininjo-block-title">代理人</div>
-            <div>住所　{{ filing.agentOffice || creator.agentAddr || '（未入力）' }}</div>
-            <div>氏名　{{ creator.agentName || '（未入力）' }}</div>
-          </div>
-          <div class="ininjo-block">
-            <div class="ininjo-block-title">委任事項</div>
-            <div>一、{{ filing.delegationMatter }}</div>
-          </div>
-          <div class="ininjo-block">
-            <div class="ininjo-block-title">委任者</div>
-            <div>住所　{{ applicantPerson ? applicantPerson.addr : '（相続人欄で「申出人」を選択してください）' }}</div>
-            <div>氏名　{{ applicantPerson ? applicantPerson.name : '' }}　　　　　　　　　　<span class="seal-mark" data-tip="seal_ininjo">㊞</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 相続人にならない方がいるときの注意（死亡年月日などを入力した結果） -->
-  <div v-if="notice.open" class="modal-backdrop" role="alertdialog" aria-modal="true" :aria-label="notice.title" @click.self="closeNotice">
-    <div class="modal-box help-modal">
-      <div class="modal-title">⚠ {{ notice.title }}</div>
-      <ul class="modal-list"><li v-for="(l, i) in notice.lines" :key="i">{{ l }}</li></ul>
-      <div class="modal-actions"><button class="btn btn-primary" @click="closeNotice">確認しました</button></div>
-    </div>
-  </div>
-
-  <!-- 注意書きの一覧（画面上部の「ℹ」ボタンで開く）。テーマ（押印・日付・提出先・添付書類など）を選び、その下の「一般論」と「例外の書類」を選んで読む -->
-  <div v-if="tipsOpen" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="注意書き" @click.self="closeTips">
-    <div class="modal-box help-modal tips-modal">
-      <div class="modal-title">ℹ 注意書き</div>
-      <div class="tips-grid">
-        <div class="tips-col">
-          <div class="tips-col-title">テーマ</div>
-          <button type="button" v-for="(g, gi) in tipGenres" :key="gi" class="tips-pick" :class="{ on: gi === tipGenreIndex }" @click="selectTipGenre(gi)">{{ g.name }}</button>
-        </div>
-        <div class="tips-col">
-          <div class="tips-col-title">一般論と、例外の書類</div>
-          <button type="button" v-for="t in tipsCurrentGenre.tips" :key="t.key" class="tips-pick" :class="{ on: tipsCurrent && t.key === tipsCurrent.key }" @click="selectTip(t.key)">{{ t.title }}<span v-if="t.kind === 'general'" class="tips-state tips-tag-general">一般論</span><span v-else-if="t.kind === 'exception'" class="tips-state tips-tag-exception">例外</span></button>
-        </div>
-        <div class="tips-body" v-if="tipsCurrent">
-          <div class="tips-body-title">{{ tipsCurrent.title }}</div>
-          <ul class="modal-list"><li v-for="(it, i) in tipsCurrent.items" :key="i" v-html="it"></li></ul>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-primary" @click="closeTips">閉じる</button>
-      </div>
+      <div class="modal-actions"><button class="btn btn-primary" @click="closeManage">閉じる</button></div>
     </div>
   </div>
 
@@ -1966,23 +2443,6 @@
         <button type="button" class="case-add-opt case-add-other" @click="chooseCaseToAdd('__blank__')">それ以外</button>
       </div>
       <div class="modal-actions"><button class="btn btn-outline" @click="closeCaseAdd">閉じる</button></div>
-    </div>
-  </div>
-
-  <!-- 各タブの説明（「？」ボタンを押したときだけ表示） -->
-  <div v-if="helpOpen" class="modal-backdrop" role="dialog" aria-modal="true" :aria-label="'「' + currentHelp.title + '」の説明'" @click.self="closeHelp">
-    <div class="modal-box help-modal">
-      <div class="modal-title">「{{ currentHelp.title }}」タブの説明</div>
-      <ul class="modal-list">
-        <li v-for="(it, i) in currentHelp.items" :key="i" v-html="it"></li>
-      </ul>
-      <div class="help-flow">
-        <div class="help-flow-title">入力の順番</div>
-        <ol>
-          <li v-for="t in inputTabs" :key="t.id" :class="{ 'help-flow-now': t.id === activeInputTab }">{{ t.label }}<span v-if="t.id === activeInputTab">　← いま開いているタブ</span></li>
-        </ol>
-      </div>
-      <div class="modal-actions"><button class="btn btn-primary" @click="closeHelp">閉じる</button></div>
     </div>
   </div>
 
@@ -1999,39 +2459,25 @@
   </div>
 </div>
 
-<!-- 利用者がバージョンを確認できるよう、最終改定日を表示する。運用ルール: zip化する日付を、そのつど入れる -->
+<!-- 利用者がバージョンを確認できるよう、一番下に「Ver.x.xx (年.月.日)」を表示する。運用ルール: 日付は、zip化する日付を、そのつど入れる（改定の大きさに応じて、Ver.も上げる） -->
 <details class="seo-about no-print" id="about">
-  <summary>このプログラムについて・使い方・よくある質問</summary>
+  <summary>このプログラムについて</summary>
   <section>
     <h2>このプログラムでできること</h2>
     <ul>
-      <li>法務局の見本に沿った<strong>法定相続情報一覧図</strong>（被相続人が上、配偶者が下、申出人は氏名を枠で囲む）の作成</li>
+      <li>法務局の見本に沿った<strong>法定相続情報一覧図</strong>（被相続人が上、配偶者が下、作成者は枠で囲む）の作成</li>
       <li><strong>相続関係説明図</strong>、<strong>遺産分割協議書</strong>、<strong>法定相続情報一覧図の申出書</strong>、<strong>相続登記の登記申請書</strong>、<strong>委任状</strong>の作成</li>
       <li>数次相続・代襲相続・非嫡出子・半血の兄弟姉妹・二重資格（孫養子など）、未成年者・成年被後見人・被保佐人がいる場合への対応</li>
       <li>戸籍謄本の集め方、本人以外の代理人と委任状、法定相続情報一覧図の写しの再交付、提出先ごとの要件、相続登記の期限と必要書類の手引き</li>
     </ul>
-    <h2>使い方</h2>
-    <ol>
-      <li>「相続情報入力」で、被相続人と相続人（配偶者・子・親・兄弟姉妹）を入力します。</li>
-      <li>「作成する書類」で、作りたい書類にチェックを入れます。</li>
-      <li>「書類を表示」で、作った書類を確認して、印刷します。</li>
-      <li>「入力内容を保存」で、自分のパソコンに保存できます（あとで読み込めます）。</li>
-    </ol>
-    <h2>よくある質問</h2>
-    <h3>入力した内容は、どこかに送られますか。</h3>
-    <p>いいえ。入力した内容は、ブラウザの中だけで処理し、サーバーへは送信しません。保存した内容は、自分のパソコンのファイルです。</p>
-    <h3>相続人が1人だけの場合は、遺産分割協議が必要ですか。</h3>
-    <p>いいえ。相続人が1人だけのときは、協議する相手がいないので、遺産分割協議は要りません。その人が全部を単独で相続します（法定相続分は、全部）。ほかの相続人が全員、相続放棄をして、1人になった場合も同じです。ただし、遺言がある場合や、胎児・包括受遺者がいる場合などは、別の扱いになることがあります。</p>
-    <h3>相続人に未成年者がいる場合は、どうなりますか。</h3>
-    <p>未成年者は、親権者などの法定代理人が代わりに手続します。親権者と未成年者の両方が相続人で遺産分割協議をするときは、利益が対立するので、家庭裁判所で特別代理人を選任してもらう必要があります。詳しくは、「手続の手引き」タブをご覧ください。</p>
-    <h3>この結果は、そのまま法務局に出せますか。</h3>
-    <p>このプログラムは、書類の作成を助けるものです。制度や運用は変わることがあり、登記所や提出先によって取扱いが違うこともあります。申出や提出の前に、管轄の登記所と提出先で、最新の取扱いを確認してください。法律の専門家による助言ではありません。</p>
+    <p>使い方・注意書き・手続の手引きは、画面上部の「？」ボタンから読めます。入力した内容は、ブラウザの中だけで処理し、サーバーへは送信しません。</p>
   </section>
 </details>
 
 <footer class="app-footer">
-  <div class="app-footer-privacy">このプログラムは、お使いのブラウザ内のJavaScriptだけで動いています。入力した氏名・住所などの個人情報は、外部へ送信されません。保存は、お使いの機器へのファイル保存です。（画面を動かす部品Vueを読み込むときだけ、インターネットに接続します。）</div>
-  <div>法定相続情報一覧図作れるかもプログラム　最終改定日：<span id="app-revised">令和8年11月15日（2026年11月15日）</span></div>
+  <div class="app-footer-note app-footer-privacy"><strong>個人情報の扱い</strong>　このプログラムは、利用者が入力した氏名・住所・生年月日などの個人情報を、収集しません。入力した内容は、お使いのブラウザ内のJavaScriptだけで処理し、外部へ送信されません。保存は、お使いの機器へのファイル保存です。ブラウザに記録するのは、画面の色（ライトモード・ダークモード）の設定だけです。（画面を動かす部品Vueを読み込むときだけ、インターネットに接続します。）</div>
+  <div class="app-footer-note app-footer-ai"><strong>AIについて</strong>　このプログラムは、生成AI（Anthropic社のClaude）を使って作りました（設計・プログラムの作成・動作の確認）。ただし、AIを使ったのは、<strong>プログラムを作るとき</strong>だけです。書類を作るときに、AIは動いていません。書類は、プログラムに組み込まれた決まったルール（法務局の見本・記載例など）に従って、入力された内容から作られます。入力した内容が、AIに送られることも、AIの学習に使われることもありません。AIが作ったプログラムなので、誤りが残っていることがあります。提出前に、書類の内容と、法務局の最新の取扱いを確認してください。</div>
+  <div class="app-footer-version">法定相続情報一覧図作れるかもプログラム <span id="app-revised">Ver.1.70 (2026.11.21)</span></div>
 </footer>
 
 <!-- 分割したJSファイル。読み込み順は依存関係の順
@@ -2045,6 +2491,7 @@
 <script src="js/addressTools.js"></script>
 <script src="js/ledger.js"></script>
 <script src="js/guide.js"></script>
+<script src="js/demoMarks.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

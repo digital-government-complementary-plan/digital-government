@@ -17,6 +17,9 @@
   "use strict";
 
   const STORAGE_KEY = "houseki-system-theme";
+  const SVG_ATTR = 'class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+  const ICON_SUN = "<svg " + SVG_ATTR + '><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>';
+  const ICON_MOON = "<svg " + SVG_ATTR + '><path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.8 6.8 0 0 0 9.7 9.7z"/></svg>';
 
   function getStoredTheme() {
     try {
@@ -39,7 +42,11 @@
     document.documentElement.setAttribute("data-theme", theme);
     const btn = document.getElementById("theme-toggle-btn");
     if (btn) {
-      btn.textContent = theme === "dark" ? "☀️ ライトモード" : "🌙 ダークモード";
+      // ライトモードへ切り替えるボタンは太陽、ダークモードへ切り替えるボタンは三日月のアイコン
+      const label = theme === "dark" ? "ライトモード" : "ダークモード";
+      btn.innerHTML = theme === "dark" ? ICON_SUN : ICON_MOON;
+      btn.setAttribute("title", label);
+      btn.setAttribute("aria-label", label);
     }
   }
 

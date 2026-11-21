@@ -794,17 +794,13 @@
       if (node.birth) rows.push({ cls: "text-info", t: "出生 " + node.birth });
       if (node.death) rows.push({ cls: "text-info", t: "死亡 " + node.death });
       rows.push({ cls: "text-label", t: node.label });
-      rows.push({ cls: "text-name", t: nameText, frame: !!node.isApplicant });
+      rows.push({ cls: "text-name", t: nameText });
       (node.notes || []).forEach((t) => rows.push({ cls: "text-info note", t }));
       // 氏名の行から下は、続柄との間をあけて、少し広くとる（申出人の枠が、続柄の文字に触れないように）
       const nameIdx = rows.findIndex((r) => r.cls === "text-name");
       const startY = y + Math.max(10, (node.h - (15 * rows.length + 3)) / 2) + 11;
       rows.forEach((r, k) => {
         const by = startY + 15 * k + (k >= nameIdx ? 3 : 0);
-        if (r.frame) {
-          const fw = textWidthOf(r.t, 12.5, 7) + 14;
-          createSvgEl(svg, "rect", { x: node.x - fw / 2, y: by - 13, width: fw, height: 18, class: "applicant-frame" });
-        }
         createSvgEl(svg, "text", { x: node.x, y: by, "text-anchor": "middle", class: r.cls }, r.t);
       });
       return;
@@ -830,7 +826,7 @@
       infoY += 15;
     }
     if (node.successorMark) {
-      const cls = node.successorMark === "相続人" ? "text-info note successor" : "text-info note";
+      const cls = (node.successorMark === "相続人" || node.successorMark === "受遺者") ? "text-info note successor" : "text-info note";
       createSvgEl(svg, "text", { x: node.x, y: infoY, "text-anchor": "middle", class: cls }, "〔" + node.successorMark + "〕");
       infoY += 15;
     }
@@ -843,11 +839,14 @@
   function drawCreatorBlock(svg, creatorTopY, state) {
     const creatorInfo = collectCreatorCandidate(state);
     createSvgEl(svg, "text", { x: 40, y: creatorTopY, class: "text-info", "font-size": "11" }, "作成日： " + (state.creator.date || ""));
-    createSvgEl(svg, "text", { x: 40, y: creatorTopY + 22, class: "text-info", "font-size": "11" }, "作成者：");
-    createSvgEl(svg, "text", { x: 110, y: creatorTopY + 22, class: "text-info", "font-size": "11" },
-      "住所 " + (creatorInfo ? creatorInfo.addr || "" : ""));
-    createSvgEl(svg, "text", { x: 320, y: creatorTopY + 22, class: "text-info", "font-size": "11" },
-      "氏名 " + (creatorInfo ? creatorInfo.name || "" : ""));   // 作成者は記名のみ（令和3年4月1日から、押印は不要）
+    // 法務省の見本どおり、作成者（住所・氏名）を枠で囲む。作成者は記名のみ（令和3年4月1日から、押印は不要）
+    const addrText = "住所 " + (creatorInfo ? creatorInfo.addr || "" : "");
+    const nameText = "氏名 " + (creatorInfo ? creatorInfo.name || "" : "");
+    const frameRight = Math.max(110 + textWidthOf(addrText, 11, 6), 110 + textWidthOf(nameText, 11, 6), 330) + 12;
+    createSvgEl(svg, "rect", { x: 34, y: creatorTopY + 8, width: frameRight - 34, height: 46, class: "creator-frame" });
+    createSvgEl(svg, "text", { x: 40, y: creatorTopY + 26, class: "text-info", "font-size": "11" }, "作成者：");
+    createSvgEl(svg, "text", { x: 110, y: creatorTopY + 26, class: "text-info", "font-size": "11" }, addrText);
+    createSvgEl(svg, "text", { x: 110, y: creatorTopY + 44, class: "text-info", "font-size": "11" }, nameText);
   }
 
   function drawBottomMargin(svg, w, y) {
@@ -860,6 +859,29 @@
     createSvgEl(svg, "text",
       { x: w / 2, y, "text-anchor": "middle", class: "text-label" },
       `（${toFullWidthDigits(nextPageInfo.index + 1)}／${toFullWidthDigits(nextPageInfo.total)}）${CIRCLED_NUMS[markIndex] || "①"}へ続く`);
+  }
+
+  // 遺言のとおりに取得するパターンの付記（見出し・受遺者の枠・遺言書の情報）を、図の下に並べる
+  function buildWillBlock(info, topY, canvasW) {
+    const texts = [], nodes = [];
+    let y = topY;
+    const legs = info.legatees || [];
+    if (legs.length > 0) {
+      texts.push({ x: 60, y, cls: "text-label", t: "受遺者（遺言により財産を受け取る人。相続人ではありません）" });
+      y += 14;
+      const perRow = Math.max(1, Math.floor((canvasW - 60 - RIGHT_MARGIN) / (HEIR_BOX_W + 20)));
+      for (let r = 0; r * perRow < legs.length; r++) {
+        const row = legs.slice(r * perRow, (r + 1) * perRow).map((l) => ({
+          label: l.role, name: l.name, addr: l.addr, birth: l.birth, successorMark: "受遺者",
+          notes: l.rep ? ["代表者 " + l.rep] : []
+        }));
+        const h = Math.max(70, ...row.map((n) => neededNodeHeight({ addr: n.addr, birth: n.birth, mark: true, notes: n.notes, certified: false })));
+        row.forEach((n, k) => { nodes.push(Object.assign(n, { x: 60 + HEIR_BOX_W / 2 + k * (HEIR_BOX_W + 20), y: y + h / 2, w: HEIR_BOX_W, h })); });
+        y += h + 16;
+      }
+    }
+    (info.lines || []).forEach((t) => { y += 16; texts.push({ x: 60, y, cls: "text-info", t }); });
+    return { texts, nodes, bottom: y };
   }
 
   function render(svg, state, options) {
@@ -880,11 +902,13 @@
 
     const noteY = maxNodeBottom + 35;
     const yohakuY = (pageTotal > 1 && !isLastPage) ? noteY + 26 : noteY;
+    // 相続関係説明図（私的な書類）の最後のページ: 遺言のとおりに取得するパターンの、受遺者（相続人以外）の枠と、遺言書の情報
+    const willBlock = (!isCertified && isLastPage && state.willInfo) ? buildWillBlock(state.willInfo, maxNodeBottom + 50, canvasW) : null;
     // 「以下余白」と作成者欄は、登記官の認証を受ける法定相続情報一覧図に
     // 固有のもの。相続関係説明図は私的な添付書類であり、作成日・作成者を
     // 記載する様式ではないため、どちらも描画しない。
     const creatorTopY = yohakuY + (isCertified ? 45 : 0);
-    const canvasH = Math.max(MIN_CANVAS_H, creatorTopY + (isCertified ? 80 : 40));
+    const canvasH = Math.max(MIN_CANVAS_H, creatorTopY + (isCertified ? 84 : 40), willBlock ? willBlock.bottom + 40 : 0);
 
     svg.setAttribute("viewBox", `0 0 ${canvasW} ${canvasH}`);
 
@@ -903,6 +927,10 @@
       drawTrunkAndBranches(svg, link.from, link.targets, null);
     });
     layout.allNodes.forEach((node) => drawNode(svg, node, layout.isCertified));
+    if (willBlock) {
+      willBlock.texts.forEach((t) => createSvgEl(svg, "text", { x: t.x, y: t.y, class: t.cls }, t.t));
+      willBlock.nodes.forEach((node) => drawNode(svg, node, false));
+    }
 
     if (pageTotal > 1 && !isFirstPage) {
       const markPoint = { x: layout.leftNodes[0].x + layout.leftNodes[0].w / 2, y: verticalSpanOf(layout.leftNodes).center };
