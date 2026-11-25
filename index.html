@@ -103,13 +103,21 @@
           <option v-if="docEnabled.haigusha" value="haigusha">配偶者居住権設定の登記申請書</option>
 <option v-if="docEnabled.jusho" value="jusho">　└ 住所変更（更正）登記申請書</option>
           <option v-if="docEnabled.hozon" value="hozon">　└ 所有権保存登記申請書（表題登記だけの建物）</option>
+          <option v-if="docEnabled.shinkoku" value="shinkoku">相続人申出書（相続人申告登記）</option>
+            <option v-if="docEnabled.junkakutei" value="junkakutei">準確定申告の付表（税務署）</option>
+            <option v-if="docEnabled.bunkatsu" value="bunkatsu">申告期限後3年以内の分割見込書（税務署）</option>
+            <option v-if="docEnabled.houki" value="houki">相続放棄申述書（家庭裁判所）</option>
+            <option v-if="docEnabled.iryubun" value="iryubun">遺留分侵害額請求の通知書（相手方へ）</option>
+            <option v-if="docEnabled.kosekireq" value="kosekireq">戸籍謄本等の郵送請求書（市区町村へ）</option>
+            <option v-if="docEnabled.shounin" value="shounin">未分割のやむを得ない事由の承認申請書（税務署）</option>
+            <option v-if="docEnabled.willdraft" value="willdraft">遺言書の文例と財産目録（遺言を作る人向け）</option>
             <option v-if="docEnabled.decReg" value="decreg">　└ 被相続人名義の住所・氏名の変更（更正）登記申請書</option>
         </select>
       </label>
     </div>
     <!-- 入力欄のタブ（入力画面のときだけ） -->
     <div v-if="currentView === 'input'" class="nav-row input-tabs" role="tablist">
-      <button v-for="t in inputTabs" :key="t.id" type="button" role="tab" class="nav-tab" :class="{ active: activeInputTab === t.id, 'icon-tab': !!t.icon }" :aria-selected="activeInputTab === t.id" :title="t.label" :aria-label="t.label" @click="inputTab = t.id">
+      <button v-for="t in inputTabs" :key="t.id" type="button" role="tab" class="nav-tab" :class="{ active: activeInputTab === t.id, 'icon-tab': !!t.icon }" :aria-selected="activeInputTab === t.id" :data-tab="t.id" :title="t.label" :aria-label="t.label" @click="inputTab = t.id">
         <svg v-if="t.icon === 'doc'" class="ico tab-ico" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 2.5h8l4.5 4.5V21a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M14 2.5V7h4.5"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/></svg>
         <svg v-else-if="t.icon === 'person'" class="ico tab-ico" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></svg>
         <template v-else>{{ t.label }}</template>
@@ -157,7 +165,7 @@
         <button type="button" class="help-btn" @click="openHelp" title="このタブの説明を表示" aria-label="このタブの説明を表示">？</button>
       </div>
 
-      <div v-show="activeInputTab === 'family'">
+      <div v-show="activeInputTab === 'family'" data-tab="family">
       <!-- 被相続人 -->
       <div class="section">
         <div class="section-title">被相続人</div>
@@ -171,6 +179,7 @@
           <div class="form-group">
             <label>出生</label>
             <era-date v-model="deceased.birth" kind="birth" :not-after="deceased.death"></era-date>
+          <div class="form-group"><label>戸籍の死亡の記載（推定・範囲・不詳のときだけ。登記原因の日付に使います）</label><input type="text" v-model="deceased.deathText" placeholder="例：推定令和8年7月1日／令和8年7月1日から同月10日の間／年月日不詳"><div class="doc-note">死亡の発見が遅れたときは、死亡診断書（検案書）・戸籍に、「頃」「〜から〜の間」などと書かれます。日付の欄には、年月だけ（日は〇）でも入れられます。登記原因の日付は、戸籍の記載どおりに書くのが原則で（例：「令和8年7月1日から同月10日の間相続」）、ここに書いた文字が使われます。</div></div>
           </div>
           <div class="form-group">
             <label>死亡</label>
@@ -236,6 +245,7 @@
             <div class="form-group">
               <label>住所（任意）</label>
               <address-input v-model="spouse.addr" tip="addr"></address-input>
+                <div class="addr-assist no-print" style="margin-top:4px;"><button type="button" class="btn btn-outline btn-sm" v-if="deceased.lastAddr && spouse.addr !== deceased.lastAddr" @click.stop="spouse.addr = deceased.lastAddr">被相続人の最後の住所と同じ</button></div>
             </div>
             <div v-if="docEnabled.ichiranzu" class="checkbox-group">
               <input type="checkbox" v-model="spouse.isApplicant">
@@ -274,13 +284,14 @@
           <button class="btn btn-outline btn-sm" @click="addMother">＋ 母を追加</button>
         </div>
         <div class="person-list">
-          <div v-for="(c, i) in children" :key="c.id" class="person-item" :class="{ expanded: expandedChildren.includes(c.id) }" @click="toggleChild(c.id)">
+          <div v-for="(c, i) in children" :key="c.id" :data-pid="c.id" class="person-item" :class="{ expanded: expandedChildren.includes(c.id) }" @click="toggleChild(c.id)">
             <div class="person-item-header">
               <div class="person-item-info">
                 <span class="person-item-role">{{ c.role || '（子）' }}</span>
                 <input type="text" class="person-item-name-input" v-model="c.name" placeholder="氏名を入力" aria-label="氏名" @click.stop>
               <label class="chk dead-check" @click.stop><input type="checkbox" :checked="!!c.death" @change="toggleDead(c, $event)"><span>死亡</span></label>
                 <div class="person-item-badges">
+                  <span v-if="dualPids[c.pid]" class="badge badge-illegitimate" :title="'同じ人が、複数の資格をもっています（' + dualPids[c.pid] + '）。氏名・生年月日・住所は、どちらかを直すと、もう片方にも写ります'">二重資格</span>
                   <span v-if="docEnabled.ichiranzu && c.isApplicant" class="badge badge-applicant">申出人</span>
                   <span v-if="docEnabled.ichiranzu && c.isCreator" class="badge badge-applicant">作成者</span>
                   <span v-if="c.death" class="badge badge-deceased">{{ deathBadge(c) }}</span>
@@ -311,6 +322,7 @@
               <div v-if="!isCompactDead(c)" class="form-group">
                 <label>住所（任意）</label>
                 <address-input v-model="c.addr" tip="addr"></address-input>
+                <div class="addr-assist no-print" style="margin-top:4px;"><button type="button" class="btn btn-outline btn-sm" v-if="deceased.lastAddr && c.addr !== deceased.lastAddr" @click.stop="c.addr = deceased.lastAddr">被相続人の最後の住所と同じ</button> <button type="button" class="btn btn-outline btn-sm" v-if="spouse.addr && c.addr !== spouse.addr" @click.stop="c.addr = spouse.addr">配偶者と同じ</button></div>
               </div>
               <div v-if="deathDateEntered(c)" class="case-link-row"><label class="chk case-link-check"><input type="checkbox" :checked="!!linkedCase(c)" @change="toggleCaseFromPerson(c, $event)"><span>この方を被相続人とする手続も作る</span></label></div>
               <template v-if="c.substitutes.length === 0">
@@ -377,13 +389,14 @@
           兄弟姉妹がいません。「＋ 追加」ボタンで追加してください。
         </div>
         <div class="person-list">
-          <div v-for="(s, i) in siblings" :key="s.id" class="person-item" :class="{ expanded: expandedSiblings.includes(s.id) }" @click="toggleSibling(s.id)">
+          <div v-for="(s, i) in siblings" :key="s.id" :data-pid="s.id" class="person-item" :class="{ expanded: expandedSiblings.includes(s.id) }" @click="toggleSibling(s.id)">
             <div class="person-item-header">
               <div class="person-item-info">
                 <span class="person-item-role">{{ s.role || '（兄弟姉妹）' }}</span>
                 <input type="text" class="person-item-name-input" v-model="s.name" placeholder="氏名を入力" aria-label="氏名" @click.stop>
               <label class="chk dead-check" @click.stop><input type="checkbox" :checked="!!s.death" @change="toggleDead(s, $event)"><span>死亡</span></label>
                 <div class="person-item-badges">
+                  <span v-if="dualPids[s.pid]" class="badge badge-illegitimate" :title="'同じ人が、複数の資格をもっています（' + dualPids[s.pid] + '）。氏名・生年月日・住所は、どちらかを直すと、もう片方にも写ります'">二重資格</span>
                   <span v-if="docEnabled.ichiranzu && s.isApplicant" class="badge badge-applicant">申出人</span>
                   <span v-if="docEnabled.ichiranzu && s.isCreator" class="badge badge-applicant">作成者</span>
                   <span v-if="s.isHalfBlood" class="badge badge-illegitimate">半血縁</span>
@@ -413,6 +426,7 @@
               <div v-if="!isCompactDead(s)" class="form-group">
                 <label>住所（任意）</label>
                 <address-input v-model="s.addr" tip="addr"></address-input>
+                <div class="addr-assist no-print" style="margin-top:4px;"><button type="button" class="btn btn-outline btn-sm" v-if="deceased.lastAddr && s.addr !== deceased.lastAddr" @click.stop="s.addr = deceased.lastAddr">被相続人の最後の住所と同じ</button> <button type="button" class="btn btn-outline btn-sm" v-if="spouse.addr && s.addr !== spouse.addr" @click.stop="s.addr = spouse.addr">配偶者と同じ</button></div>
               </div>
               <div v-if="deathDateEntered(s)" class="case-link-row"><label class="chk case-link-check"><input type="checkbox" :checked="!!linkedCase(s)" @change="toggleCaseFromPerson(s, $event)"><span>この方を被相続人とする手続も作る</span></label></div>
               <template v-if="!s.substitutes || s.substitutes.length === 0">
@@ -476,7 +490,7 @@
           親がいません。「＋ 追加」ボタンで追加してください。
         </div>
         <div class="person-list">
-          <div v-for="(p, i) in parents" :key="p.id" class="person-item" :class="{ expanded: expandedParents.includes(p.id) }" @click="toggleParent(p.id)">
+          <div v-for="(p, i) in parents" :key="p.id" :data-pid="p.id" class="person-item" :class="{ expanded: expandedParents.includes(p.id) }" @click="toggleParent(p.id)">
             <div class="person-item-header">
               <div class="person-item-info">
                 <span class="person-item-role">{{ p.role || '（親）' }}</span>
@@ -504,6 +518,7 @@
               <div class="form-group">
                 <label>住所（任意）</label>
                 <address-input v-model="p.addr" tip="addr"></address-input>
+                <div class="addr-assist no-print" style="margin-top:4px;"><button type="button" class="btn btn-outline btn-sm" v-if="deceased.lastAddr && p.addr !== deceased.lastAddr" @click.stop="p.addr = deceased.lastAddr">被相続人の最後の住所と同じ</button> <button type="button" class="btn btn-outline btn-sm" v-if="spouse.addr && p.addr !== spouse.addr" @click.stop="p.addr = spouse.addr">配偶者と同じ</button></div>
               </div>
             <div v-if="deathDateEntered(p)" class="case-link-row"><label class="chk case-link-check"><input type="checkbox" :checked="!!linkedCase(p)" @change="toggleCaseFromPerson(p, $event)"><span>この方を被相続人とする手続も作る</span></label></div>
               <div v-if="docEnabled.ichiranzu" class="checkbox-group">
@@ -578,8 +593,75 @@
         </div>
       </div>
 
-      </div>
-      <div v-show="activeInputTab === 'docs'">
+        <details v-if="heirOverview.length" class="section heir-overview" open>
+        <summary class="section-title" style="cursor:pointer;">相続人の一覧と法定相続分（入力の確認）　<span style="font-weight:400;font-size:12px;">{{ heirOverview.length }}人</span></summary>
+        <div style="overflow-x:auto;"><table class="data-table" style="width:100%;border-collapse:collapse;">
+          <thead><tr><th style="text-align:left;">氏名</th><th style="text-align:left;">続柄</th><th style="text-align:left;">生年月日</th><th style="text-align:left;">法定相続分</th></tr></thead>
+          <tbody><tr v-for="r in heirOverview" :key="r.id" style="cursor:pointer;" title="この人の入力欄へ移ります" @click="goHeir(r.id)">
+            <td>{{ r.name }} <span v-if="r.dual" class="badge badge-illegitimate" :title="'二重資格：' + r.dual">二重資格</span></td>
+            <td>{{ r.role }}</td><td>{{ r.birth || '未入力' }}</td><td>{{ r.share || '—' }}</td>
+          </tr></tbody>
+        </table></div>
+        <div class="doc-note">遺言や遺産分割協議で、取得する人・持分が決まっているときは、この法定相続分と違ってかまいません。数次相続で亡くなった相続人の分は、ここでは計算していません。</div>
+      </details>
+        <details class="section dual-screen" :open="dualScreen.gaps > 0 || dualScreen.candidates.length > 0 || dualScreen.hints.length > 0">
+        <summary class="section-title" style="cursor:pointer;">二重資格の確認（同じ人が、複数の資格をもつ場合）　<span style="font-weight:400;font-size:12px;">{{ dualScreen.gaps > 0 ? '要対応 ' + dualScreen.gaps + '件' : (dualScreen.unanswered > 0 ? '未回答 ' + dualScreen.unanswered + '件' : '確認済み') }}</span></summary>
+        <div class="reg-note">二重資格は、入力欄を見ただけでは気づきにくいので、<strong>戸籍で見分けるための質問</strong>を用意しました。答えが「はい」なのに、入力が合っていないときは、お知らせします。</div>
+        <div class="reg-note"><strong>相続分の取扱い（登記実務）</strong>：①孫が、養子と代襲相続人を兼ねるとき（同順位）は、<strong>両方の相続分を合わせて</strong>取得します（昭和26年9月18日民事甲第1881号回答）。②配偶者が兄弟姉妹も兼ねるときは、<strong>配偶者としての相続分だけ</strong>です（昭和23年8月9日民事甲第2371号回答）。③順位の違う資格を兼ねるときは、上の順位の資格だけです。このアプリの法定相続分の計算は、この取扱いに合わせています（先例の原文は、この調査で未確認で、税理士・司法書士等の解説で確認しました）。</div>
+        <div class="reg-note"><strong>どの資格で書くか（法務省の通達に定めがありません）</strong>：法定相続情報一覧図について、法務省民二第292号通達は、載せる相続人を「相続開始の時における同順位の相続人の氏名・生年月日・被相続人との続柄」と定めるだけで、二重資格の書き方は、定めていません。実務では、①資格ごとに書いて「同一人物」と付記する、②1つにまとめる、のどちらも見られます（専門家の解説にも、「どちらかにまとめない」とするものと、「二重資格は入れない」とするものがあります）。このアプリは、①を既定にしています（「管理」の「台帳」の「二重資格」で、②に切り替えられます）。<strong>申出先の登記所に、電話などで、あらかじめ確認してください。</strong>（<a href="#" @click.prevent="openGuide('guide3', 'phone')">手引きの「電話での確認のしかた」</a>）聞き方の例：「相続人〇〇さんが、養子と代襲相続人を兼ねています。法定相続情報一覧図は、資格ごとに2つ書いて同一人物と付記するのか、1つにまとめるのか、どちらでしょうか」</div>
+        <div v-for="c in dualScreen.candidates" :key="'c' + c.aId + c.bId" class="reg-card"><div class="coowner-row"><span>{{ c.name }}さんが、「{{ c.aLabel }}」と「{{ c.bLabel }}」の2つの欄に入っています。同じ人ですか？</span><button type="button" class="btn btn-primary btn-sm" @click="dualMerge(c.aId, c.bId)">同じ人としてまとめる</button></div></div>
+        <div v-for="c in dualScreen.hints" :key="'h' + c.aId + c.bId" class="reg-card"><div class="coowner-row"><span>「{{ c.aName }}」（{{ c.aLabel }}）と「{{ c.bName }}」（{{ c.bLabel }}）は、生年月日が同じです。旧姓・改名の同じ人ではありませんか（双子のときは、別の人です）。</span><button type="button" class="btn btn-outline btn-sm" @click="dualMerge(c.aId, c.bId)">同じ人としてまとめる</button></div></div>
+        <div v-for="m in dualScreen.mixed" :key="'m' + m.pid" class="reg-card"><div class="coowner-row"><span>{{ m.name || '氏名未入力' }}さんが、順位の違う資格（{{ m.capsText }}）で入っています。登記実務では、上の順位の資格だけを取得します。</span><button type="button" class="btn btn-primary btn-sm" @click="dualDropLower(m.pid)">下の順位の欄から外す</button></div></div>
+        <div v-if="dualScreen.groups > 0" class="reg-card">
+          <div class="reg-card-title">遺産分割協議書への書き方（二重資格の人）</div>
+          <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.kyogishoDualNote"> 協議書の末尾近くに、「なお、〇〇は、被相続人の養子であり、かつ、…の代襲相続人である」と、資格を書く（任意）</label>
+          <div class="doc-note">実務では、代襲相続人の肩書は「相続人」とするのが一般的で、二重資格の書き方に決まりは見つかりませんでした（数次相続では「相続人兼〇〇の相続人」と書きます）。不要なときや、専門家・登記所の指示があるときは、外してください。</div>
+        </div>
+        <div v-if="dualScreen.groups > 0" class="reg-card">
+          <div class="reg-card-title">法定相続情報一覧図への書き方（二重資格の人）</div>
+          <div class="doc-note">通達に定めがなく、登記所で扱いが分かれるおそれがあります。申出先の登記所に確認して、選んでください（あとから、いつでも変えられます）。</div>
+          <label class="chk" style="display:block;"><input type="radio" value="duplicate" v-model="dualCapacity.ichiranzu.mode"> 資格ごとに枠を分けて<strong>重複して記載</strong>し、「同一人物」と付記する（既定）</label>
+          <label class="chk" style="display:block;"><input type="radio" value="single" v-model="dualCapacity.ichiranzu.mode"> <strong>1つの枠</strong>にまとめて記載する（ほかの資格は「兼 …」と付記）</label>
+        </div>
+        <div v-for="x in dualScreen.qs" :key="x.key" class="reg-card">
+          <div class="reg-card-title">{{ x.q }}</div>
+          <div v-if="x.suspect && !x.answer" class="doc-note" style="color:var(--danger);">⚠ {{ x.suspect }}</div>
+          <div class="doc-note">戸籍での見分け方：{{ x.look }}</div>
+          <div class="toolbar" style="margin-bottom:0;">
+            <label class="radio-label"><input type="radio" :name="'dual-' + x.key" value="yes" :checked="x.answer === 'yes'" @change="setDualScreen(x.key, 'yes')"> はい</label>
+            <label class="radio-label"><input type="radio" :name="'dual-' + x.key" value="no" :checked="x.answer === 'no'" @change="setDualScreen(x.key, 'no')"> いいえ</label>
+            <label class="radio-label"><input type="radio" :name="'dual-' + x.key" value="unknown" :checked="x.answer === 'unknown'" @change="setDualScreen(x.key, 'unknown')"> まだ戸籍を見ていない</label>
+          </div>
+          <div v-if="x.answer === 'unknown'" class="doc-note">戸籍を取り寄せたら、もう一度答えてください。分からないまま作った書類は、登記所で、やり直しを求められることがあります。</div>
+          <div v-if="x.answer === 'yes'" class="doc-note" :style="x.gap ? 'color:var(--danger);' : ''">{{ x.gap ? '⚠ まだ入力が合っていません。' : (x.okText || '✓ 入力に、反映されています。') }}{{ x.gap ? x.todo : '' }}</div>
+          <div v-if="x.answer === 'yes' && x.drop" class="toolbar" style="margin-bottom:0;"><span class="doc-note" style="color:var(--danger);">⚠ 兄弟姉妹の欄にも、同じ人が入っています。</span><button type="button" class="btn btn-primary btn-sm" @click="dualDropSibling()">兄弟姉妹の欄から外す</button></div>
+          <div v-if="x.answer === 'yes' && x.gap" class="toolbar" style="margin-bottom:0;">
+            <template v-if="x.key === 'grandchild'">
+              <select v-model="dualPick.grandchild"><option value="">孫（代襲相続人）を選ぶ</option><option v-for="c in dualChoices.subs" :key="c.id" :value="c.id">{{ c.name || '氏名未入力' }}（{{ c.parentName }}の代襲相続人）</option></select>
+              <button type="button" class="btn btn-primary btn-sm" :disabled="!dualPick.grandchild" @click="dualFix('grandchild', dualPick.grandchild)">この人を、養子（子）の欄にも追加する</button>
+              <span v-if="!dualChoices.subs.length" class="doc-note">先に、先に亡くなった子の欄で、孫を代襲相続人として入れてください。</span>
+            </template>
+
+            <template v-else>
+              <select v-model="dualPick.adopted"><option value="">養子の人を選ぶ</option><option v-for="c in dualChoices.children" :key="c.id" :value="c.id">{{ c.name || '氏名未入力' }}</option></select>
+              <button type="button" class="btn btn-primary btn-sm" :disabled="!dualPick.adopted" @click="dualFix('adopted', dualPick.adopted)">この人を養子にする</button>
+            </template>
+          </div>
+        </div>
+      </details>
+</div>
+      <div v-show="activeInputTab === 'docs'" data-tab="docs">
+        <div v-if="docStatusList.length || existingDocStatus.length" class="reg-card doc-status">
+          <div class="reg-card-title">書類の状況（できた／足りない）　<button type="button" class="btn btn-outline btn-sm" @click="checkAllMissing()">状況を更新</button></div>
+          <div v-for="x in existingDocStatus" :key="x.id" class="doc-note" :style="x.ok || x.unknown ? '' : 'color:var(--danger);'">
+            {{ x.unknown ? '… 未確認' : (x.ok ? '✓ できた' : '⚠ 足りない') }}　{{ x.label }}<template v-if="x.unknown">：「状況を更新」を押してください</template><template v-else-if="!x.ok">：未入力の必須の欄が、{{ x.missing.join('、') }}にあります</template>
+            <a href="#" @click.prevent="goTo(x.id)">　見る</a>
+          </div>
+          <div v-for="x in docStatusList" :key="x.id" class="doc-note" :style="x.ok ? '' : 'color:var(--danger);'">
+            {{ x.ok ? '✓ できた' : '⚠ 足りない' }}　{{ x.label }}<template v-if="!x.ok">：{{ x.missing.join('、') }}</template>
+            <a href="#" @click.prevent="goTo(x.id)">　見る</a>
+          </div>
+        </div>
       <!-- 作成する書類の選択 -->
       <div class="section">
         <div class="doc-tree">
@@ -626,9 +708,9 @@
             <input id="doc-toki" type="checkbox" v-model="docs.toki">
             <label for="doc-toki">登記申請書 <span v-if="docs.toki" class="doc-count">{{ docCounts.toki }}通（申請人の組み合わせ × 管轄登記所ごと）</span></label>
           </div>
-          <div class="checkbox-group">
-            <input id="doc-haigusha" type="checkbox" v-model="docs.haigusha" :disabled="!spouseCanHaveRight">
-            <label for="doc-haigusha">配偶者居住権設定の登記申請書 <span v-if="!spouseCanHaveRight" class="reg-note">（配偶者が生存していることが前提です。「被相続人・相続人」タブの配偶者欄で、配偶者を入力してください）</span><span v-if="docs.haigusha" class="doc-count">{{ docCounts.haigusha > 0 ? docCounts.haigusha + '通（下で選んだ建物。条件の同じ建物は1通にまとめます）' : '（下で建物を選ぶと、通数が決まります）' }}</span></label>
+          <div v-if="docs.haigusha" class="checkbox-group haigusha-fixed">
+            <span class="doc-fixed">配偶者居住権設定の登記申請書 <span class="doc-count">{{ docCounts.haigusha > 0 ? docCounts.haigusha + '通（下で選んだ建物。条件の同じ建物は1通にまとめます）' : '（下で建物を選ぶと、通数が決まります）' }}</span></span>
+            <button type="button" class="btn btn-outline btn-sm" @click="inputTab = 'family'">配偶者欄で変更</button>
           </div>
           <div v-if="docs.haigusha" class="doc-tree-child haigusha-picker">
             <div class="reg-note">配偶者が住み続ける権利の登記です。<strong>相続登記とは別の書類</strong>で、相続登記と同時に（連件で）申請することも、相続登記が済んでから別に申請することもできます。配偶者居住権を設定する建物を選び、存続期間などは、「相続財産」タブの建物で入力してください（登記申請書と、登記原因証明情報の2枚が出ます）。<span class="tip-target tips-mark qmark" role="button" tabindex="0" data-tip="haigusha_multi" title="複数の建物・附属建物について" @click.stop="openTipKey('haigusha_multi')" @keydown.enter="openTipKey('haigusha_multi')">？</span></div>
@@ -658,13 +740,133 @@
               <input id="doc-hozon" type="checkbox" v-model="docs.hozon">
               <label for="doc-hozon">所有権保存登記申請書（表題登記だけの建物） <span v-if="docs.hozon" class="doc-count">{{ docCounts.hozon }}通</span></label>
             </div>
+            <div class="checkbox-group">
+              <input id="doc-shinkoku" type="checkbox" v-model="docs.shinkoku">
+              <label for="doc-shinkoku">相続人申出書（相続人申告登記） <span v-if="docs.shinkoku" class="doc-count">{{ docCounts.shinkoku }}通</span></label>
+            </div>
+            <div v-if="docs.shinkoku" class="reg-note">遺産分割がまとまらないときなどに、まず「自分が相続人です」と登記所に申し出る簡易な手続です（相続登記の義務を果たしたことになります）。押印も登録免許税も要りません。登記申請書を作らなくても作れます。申出先は、不動産の管轄の登記所ごとに1通です。</div>
+            <div class="checkbox-group">
+              <input id="doc-junkakutei" type="checkbox" v-model="docs.junkakutei">
+              <label for="doc-junkakutei">準確定申告の付表（税務署に出す書類） <span v-if="docs.junkakutei" class="doc-count">{{ docCounts.junkakutei }}通</span></label>
+            </div>
+            <div v-if="docs.junkakutei" class="reg-note">被相続人に確定申告が必要な所得があったときの「準確定申告」（相続の開始を知った日の翌日から4か月以内）に添える、「確定申告書付表（兼相続人の代表者指定届出書）」です。登記の書類ではありません。相続人が1人のときは、付表を省略できます。個人番号・職業・電話番号・取得財産の価額は、手で書きます。</div>
+            <div class="checkbox-group">
+              <input id="doc-bunkatsu" type="checkbox" v-model="docs.bunkatsu">
+              <label for="doc-bunkatsu">申告期限後3年以内の分割見込書（税務署に出す書類） <span v-if="docs.bunkatsu" class="doc-count">{{ docCounts.bunkatsu }}通</span></label>
+            </div>
+            <div v-if="docs.bunkatsu" class="reg-note">
+              相続税の申告期限（相続開始を知った日の翌日から10か月）までに遺産が分割できないとき、相続税の申告書に添える書類です。後で分割したときに、配偶者の税額軽減などの特例を使えるようにします。登記の書類ではありません。<strong>理由と見込みは、事情に合わせて、ご自分で書いてください。</strong>
+              <div class="form-group"><label>分割されていない理由</label><textarea v-model="docs.bunkatsuReason" rows="3" placeholder="例：相続人の間で、遺産の範囲と分け方について、まだ話し合いがまとまっていないため。"></textarea></div>
+              <div class="form-group"><label>分割の見込みの詳細</label><textarea v-model="docs.bunkatsuDetail" rows="3" placeholder="例：申告期限から3年以内に、相続人全員で遺産分割協議を行い、分割する見込みです。"></textarea></div>
+              <div class="form-group"><label>適用を受けようとする特例等</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.bunkatsuHaigusha"> 配偶者に対する相続税額の軽減（相続税法第19条の2第1項）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.bunkatsuShoki"> 小規模宅地等についての相続税の課税価格の計算の特例（租税特別措置法第69条の4第1項）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.bunkatsuJigyo"> 特定事業用資産についての相続税の課税価格の計算の特例（租税特別措置法第69条の5第1項）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.bunkatsuKyuJigyo"> 改正前（平成21年法律第13号による改正前）の租税特別措置法第69条の5第1項の規定による特定事業用資産についての相続税の課税価格の計算の特例</label>
+              </div>
+            </div>
+            <div class="checkbox-group">
+              <input id="doc-houki" type="checkbox" v-model="docs.houki">
+              <label for="doc-houki">相続放棄申述書（家庭裁判所に出す書類） <span v-if="docs.houki" class="doc-count">{{ docCounts.houki }}通</span></label>
+            </div>
+            <div v-if="docs.houki" class="reg-note">
+              自己のために相続の開始があったことを知った時から<strong>3か月以内</strong>に、被相続人の最後の住所地の家庭裁判所に出します。放棄する人ごとに1通です。放棄するかどうかは、手引きの「相続放棄」を読んで、ご自分で決めてください（財産を処分すると、放棄できなくなるおそれがあります）。登記の書類ではありません。
+              <div class="form-group"><label>放棄する人（選んだ人の分が、1通ずつ作られます）</label>
+                <label class="chk" style="display:block;" v-for="h in houkiCandidates" :key="h.id"><input type="checkbox" :value="h.id" v-model="docs.houkiIds"> {{ h.name }}（{{ h.role }}）</label>
+              </div>
+              <div class="form-group"><label>申述先の家庭裁判所（被相続人の最後の住所地）</label><input type="text" v-model="docs.houkiCourt" placeholder="例：〇〇家庭裁判所"></div>
+              <div class="form-group"><label>相続の開始を知った日</label>
+                <select v-model="docs.houkiKnow"><option value="death">被相続人死亡の当日</option><option value="notice">死亡の通知を受けた日</option><option value="senior">先順位者の相続放棄を知った日</option><option value="other">その他</option></select>
+                <input type="text" v-model="docs.houkiKnowDate" placeholder="年月日（例：令和8年11月1日）" style="margin-top:4px;">
+              </div>
+              <div class="form-group"><label>放棄の理由</label>
+                <select v-model="docs.houkiReason"><option value="debt">債務超過のため</option><option value="few">遺産が少ないため</option><option value="gift">被相続人から生前に贈与を受けているため</option><option value="stable">生活が安定しているため</option><option value="spread">遺産を分散させたくないため</option><option value="other">その他</option></select>
+              </div>
+              <div class="form-group"><label>相続財産の概略（分かる範囲。およその額でかまいません）</label><textarea v-model="docs.houkiAssets" rows="3" placeholder="例：預貯金 約〇万円／負債 約〇万円"></textarea></div>
+            </div>
+            <div class="checkbox-group">
+              <input id="doc-iryubun" type="checkbox" v-model="docs.iryubun">
+              <label for="doc-iryubun">遺留分侵害額請求の通知書（相手方に送る文書） <span v-if="docs.iryubun" class="doc-count">{{ docCounts.iryubun }}通</span></label>
+            </div>
+            <div v-if="docs.iryubun" class="reg-note">
+              遺言や生前贈与で、法定の最低限の取り分（遺留分）が侵害されたときに、受け取った人へ、金銭の支払を請求する文書です。<strong>請求の期限は、相続の開始と、遺留分を侵害する贈与・遺贈があったことを知った時から1年（相続開始から10年）</strong>です（民法第1048条）。相手方に届いたことを証明するため、配達証明付きの内容証明郵便で送ることが多いです。請求できるか、いくらになるかは、専門家に確認してください。
+              <div class="form-group"><label>請求する人（遺留分権利者）</label><select v-model="docs.iryubunId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
+              <div class="form-group"><label>請求の相手方（遺言や贈与で財産を受け取った人）の氏名・住所</label><input type="text" v-model="docs.iryubunName" placeholder="氏名"><input type="text" v-model="docs.iryubunAddr" placeholder="住所" style="margin-top:4px;"></div>
+              <div class="form-group"><label>侵害の原因</label><select v-model="docs.iryubunCause"><option value="will">遺言（遺贈・「相続させる」旨の遺言）</option><option value="gift">生前の贈与</option></select><textarea v-model="docs.iryubunDetail" rows="3" placeholder="例：令和〇年〇月〇日付けの遺言により、被相続人の財産のすべてを、あなたに相続させるとされています。" style="margin-top:4px;"></textarea></div>
+            </div>
+            <div class="checkbox-group">
+              <input id="doc-kosekireq" type="checkbox" v-model="docs.kosekireq">
+              <label for="doc-kosekireq">戸籍謄本等の郵送請求書（本籍地の市区町村に送る） <span v-if="docs.kosekireq" class="doc-count">{{ docCounts.kosekireq }}通</span></label>
+            </div>
+            <div v-if="docs.kosekireq" class="reg-note">
+              本籍地が遠いときに、郵送で戸籍を取り寄せる請求書です。本籍地の市区町村ごとに1通ずつ作ります（本籍地が変わっているときは、その都度、書き直してください）。請求先の市区町村の様式があるときは、その様式を使ってください。
+              <div class="form-group"><label>請求する人</label><select v-model="docs.kosekiId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
+              <div class="form-group"><label>請求先の市区町村</label><input type="text" v-model="docs.kosekiCity" placeholder="例：〇〇市長"></div>
+              <div class="form-group"><label>戸籍の筆頭者（空にすると、被相続人の氏名）</label><input type="text" v-model="docs.kosekiHead" placeholder="筆頭者の氏名"></div>
+              <div class="form-group"><label>請求する書類と通数</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.kosekiKo"> 戸籍謄本（全部事項証明書）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.kosekiJo"> 除籍謄本</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.kosekiKai"> 改製原戸籍謄本</label>
+                <input type="text" v-model="docs.kosekiCopies" placeholder="通数（例：各1通）" style="margin-top:4px;">
+              </div>
+            </div>
+            <div class="checkbox-group">
+              <input id="doc-shounin" type="checkbox" v-model="docs.shounin">
+              <label for="doc-shounin">未分割のやむを得ない事由がある旨の承認申請書（税務署） <span v-if="docs.shounin" class="doc-count">{{ docCounts.shounin }}通</span></label>
+            </div>
+            <div v-if="docs.shounin" class="reg-note">
+              申告期限から3年を過ぎても、訴えの提起などのやむを得ない事由で遺産が分割できないとき、配偶者の税額軽減などの特例を、分割後に使えるようにする申請です。<strong>申告期限後3年を経過する日の翌日から2か月以内</strong>に、被相続人の相続開始時の住所地を所轄する税務署長へ出します。<strong>特例の種類ごとに1通</strong>です。やむを得ない事由に応じて、添付書類（判決・訴状の写しなど）が要ります。国税庁の様式（最新）と見比べてください。
+              <div class="form-group"><label>提出先の税務署（被相続人の相続開始時の住所地を所轄する税務署）</label><input type="text" v-model="docs.shouninOffice" placeholder="例：〇〇税務署長"></div>
+              <div class="form-group"><label>申請者（特例の適用を受ける相続人等。2人以上は連署）</label>
+                <label class="chk" style="display:block;" v-for="h in houkiCandidates" :key="h.id"><input type="checkbox" :value="h.id" v-model="docs.shouninIds"> {{ h.name }}（{{ h.role }}）</label>
+              </div>
+              <div class="form-group"><label>適用を受けようとする特例（選んだ特例ごとに1通）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.shouninHaigusha"> 配偶者に対する相続税額の軽減（相続税法第19条の2第1項）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.shouninShoki"> 小規模宅地等についての相続税の課税価格の計算の特例（租税特別措置法第69条の4第1項）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.shouninSanrin"> 特定計画山林についての相続税の課税価格の計算の特例（租税特別措置法第69条の5第1項）</label>
+                <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.shouninKyuJigyo"> 改正前の特定事業用資産についての相続税の課税価格の計算の特例（平成21年法律第13号による改正前の租税特別措置法第69条の5第1項）</label>
+              </div>
+              <div class="form-group"><label>相続税の申告書を提出した日</label><input type="text" v-model="docs.shouninFiled" placeholder="例：令和8年9月1日"></div>
+              <div class="form-group"><label>遺産が未分割であることについてのやむを得ない理由（具体的に）</label><textarea v-model="docs.shouninReason" rows="4" placeholder="例：被相続人の遺産の分割について、令和〇年〇月〇日に〇〇家庭裁判所に調停（又は審判）を申し立て、現在係属中のため。"></textarea></div>
+            </div>
+            <div class="checkbox-group">
+              <input id="doc-willdraft" type="checkbox" v-model="docs.willDraft">
+              <label for="doc-willdraft">遺言書の文例と財産目録（遺言を作る人向け） <span v-if="docs.willDraft" class="doc-count">{{ docCounts.willdraft }}通</span></label>
+            </div>
+            <div v-if="docs.willDraft" class="reg-note">
+              遺言を作る人が、自分で入力して使う機能です。「被相続人」の欄に<strong>遺言者ご自身</strong>、「推定相続人」の欄に家族を入力し、「相続財産」タブで、<strong>誰に何を渡すか</strong>（取得者・持分・取得の根拠）を決めると、<strong>自筆証書遺言の文例</strong>と、<strong>財産目録</strong>が作られます。本文は、見本を見ながら、<strong>全文を手書き</strong>してください（財産目録は、パソコンで作ってよい）。書き方は、<a href="#" @click.prevent="openGuide('guide2', 'willmaking')">手引きの「遺言書を作る」</a>にあります。
+              <div class="form-group"><label>上記以外の一切の財産を渡す人（任意）</label><select v-model="docs.willDraftRest"><option value="">指定しない</option><option v-for="p in willDraftPeople" :key="p.id" :value="p.id">{{ p.name }}（{{ p.role || '受遺者' }}）</option></select></div>
+              <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.willDraftSubst"> 渡す相手が先に亡くなったときは、「上記以外の一切の財産」を渡す人に渡す、と補充の条項を付ける</label>
+              <div class="form-group"><label>遺言執行者（任意。氏名・住所・生年月日）</label><input type="text" v-model="docs.willDraftExec" placeholder="例：〇〇（住所、昭和〇年〇月〇日生）"></div>
+              <div class="form-group"><label>付言事項（任意。気持ちや、理由）</label><textarea v-model="docs.willDraftNote" rows="3" placeholder="例：家族みんな、仲良く暮らしてください。"></textarea></div>
+            </div>
             <div v-if="docs.hozon" class="reg-note">建物に所有権の登記がないと、相続登記はできません。「相続財産」タブで、その建物の「所有権の登記」を「表題登記だけ」にすると、作られます。名義（相続人か被相続人か）と、課税価格・登録免許税額を空欄にするかは、「申請情報」タブの「所有権保存」で選びます。</div>
           </div>
         </div>
       </div>
 
       </div>
-      <div v-show="activeInputTab === 'will'">
+      <div v-show="activeInputTab === 'will'" data-tab="will">
+        <div class="reg-card will-phrase">
+          <div class="reg-card-title">遺言の言い回しから、手続を調べる</div>
+          <div class="doc-note">遺言書の文面（言い回し）で、登記の種類・申請する人・税率などが変わります。遺言書の該当する箇所に近いものを選ぶと、手続と、迷ったときの聞き方が出ます。（<a href="#" @click.prevent="openGuide('guide2', 'willwords')">手引きの「遺言の言い回しと手続」</a>）</div>
+          <div class="form-group"><label>こう分けたい → こう書く</label>
+            <select v-model="willGoalSel"><option value="">分け方の希望を選んでください</option><option v-for="x in WILL_GOALS" :key="x.id" :value="x.id">{{ x.label }}</option></select>
+            <div v-if="willGoalInfo" class="reg-note"><div><strong>書き方の例</strong>：<span style="white-space:pre-wrap;">{{ willGoalInfo.write }}</span></div><div><strong>注意</strong>：{{ willGoalInfo.note }}</div></div>
+          </div>
+          <label>書いてある言い回し → 手続</label>
+          <select v-model="willPhraseSel"><option value="">言い回しを選んでください</option><option v-for="x in WILL_PHRASES" :key="x.id" :value="x.id">{{ x.label }}</option></select>
+          <div v-if="willPhraseInfo" class="reg-note">
+            <div><strong>登記の原因</strong>：{{ willPhraseInfo.cause }}</div>
+            <div><strong>申請のしかた</strong>：{{ willPhraseInfo.apply }}</div>
+            <div><strong>登録免許税</strong>：{{ willPhraseInfo.tax }}</div>
+            <div><strong>農地</strong>：{{ willPhraseInfo.farm }}</div>
+            <div><strong>注意</strong>：{{ willPhraseInfo.note }}</div>
+            <div v-if="willPhraseInfo.ask"><strong>登記所に聞く文の例</strong>：「{{ willPhraseInfo.ask }}」</div>
+            <div v-if="willPhraseInfo.basis" style="margin-top:6px;"><button type="button" class="btn btn-primary btn-sm" :disabled="!will.exists" @click="applyWillPhrase()">いま選んでいる取得のパターンの「取得の根拠」を、「{{ willPhraseInfo.basis === 'sozoku' ? '「相続させる」旨の遺言' : '遺贈' }}」にする</button><span v-if="!will.exists" class="doc-note">（先に、遺言があるにチェックを入れてください）</span></div>
+            <div v-else class="doc-note">この言い回しは、アプリが決められません。登記所に確認して、結果に応じて、「取得の根拠」（相続させる／遺贈／法定相続分）を選んでください。</div>
+          </div>
+        </div>
       <!-- 遺言（遺言書の種類・日付・検認・遺言執行者・相続人以外の受遺者）。取得者と財産の対応は、相続パターン（管理）で入力する -->
       <div class="section">
         <div class="section-title">遺言</div>
@@ -706,7 +908,7 @@
                 <div class="form-group"><label>遺言執行者の氏名</label><input type="text" v-model="will.executor.name"></div>
               </div>
               <div class="form-group">
-                <label>「相続させる」旨の遺言の相続登記を、申請する人</label>
+                <label>「相続させる」旨の遺言の相続登記を、申請する人（<a href="#" @click.prevent="openGuide('guide3', 'phone')">電話での確認のしかた</a>）</label>
                 <select v-model="will.executor.filing">
                   <option value="heir">取得する相続人（本人、または、委任を受けた司法書士など）</option>
                   <option value="executor">遺言執行者（法定代理人として）</option>
@@ -765,7 +967,7 @@
         </template>
       </div>
       </div>
-      <div v-show="activeInputTab === 'assets'">
+      <div v-show="activeInputTab === 'assets'" data-tab="assets">
       <!-- 不動産（遺産分割協議書・登記申請書で共通） -->
       <div class="section">
         <div class="section-title">相続財産（不動産・預貯金など。遺産分割協議書・登記申請書で共通）</div>
@@ -977,7 +1179,7 @@
             <div v-if="docEnabled.toki" class="reg-card decreg-card">
               <div class="reg-card-title">登記簿に載っている被相続人の住所・氏名（違うときだけ入力） <button type="button" class="note-q" title="被相続人名義の住所・氏名の変更登記の解説を開く" aria-label="被相続人名義の住所・氏名の変更登記の解説を開く" @click="openGuide('guide2', 'decreg')">？</button></div>
               <div class="reg-note">登記事項証明書の「所有者」欄の住所・氏名が、被相続人の最後の住所・現在の氏名と<strong>同じなら、空欄</strong>で構いません。違うときに入力すると、変更（更正）登記が要るかを判定します。</div>
-              <div class="form-group"><label>登記簿の住所</label><address-input v-model="pr.decReg.addr"></address-input></div>
+              <div class="form-group"><label>登記簿の住所</label><address-input v-model="pr.decReg.addr" :official="false"></address-input></div>
               <div class="form-row">
                 <div class="form-group"><label>登記簿の氏名</label><input type="text" v-model="pr.decReg.name"></div>
                 <div class="form-group"><label>甲区の順位番号（変更・更正の登記をするとき）</label><input type="text" v-model="pr.decReg.rank" placeholder="例：1"></div>
@@ -1094,7 +1296,7 @@
       </div>
 
       </div>
-      <div v-show="activeInputTab === 'filing'">
+      <div v-show="activeInputTab === 'filing'" data-tab="filing">
       <div class="sub-tabs" role="tablist">
         <button v-for="t in filingTabs" :key="t.id" type="button" role="tab" class="sub-tab" :class="{ active: activeFilingTab === t.id }" :aria-selected="activeFilingTab === t.id" @click="filingTab = t.id">{{ t.label }}</button>
       </div>
@@ -1396,6 +1598,11 @@
           </div>
         </div>
         <div class="checkbox-group">
+          <input type="checkbox" id="chk-minor-correction" v-model="filing.minorCorrectionConsent">
+          <label for="chk-minor-correction">軽微な文字の訂正を承諾する一文を、申出書に入れる</label>
+        </div>
+        <div v-if="filing.minorCorrectionConsent" class="reg-note" style="margin-top:0;">申出書の最後に、「軽微な文字の訂正については全面的に承諾します。それだけのことで連絡しないでください。」が加わります。様式にない一文なので、<strong>効果は確認できていません</strong>（登記官の判断で、連絡が来ることがあります）。</div>
+        <div class="checkbox-group">
           <input type="checkbox" v-model="filing.hasRealEstate" :disabled="moshideRealEstateLines.length > 0">
           <label>被相続人名義の不動産がある{{ moshideRealEstateLines.length > 0 ? '（「相続財産」に不動産が入力されているため、自動でチェックしています）' : '' }}</label>
         </div>
@@ -1471,6 +1678,17 @@
         </div>
       </div>
       </div>
+      <div v-if="stepNav.total > 1" class="step-nav no-print">
+        <button v-if="stepNav.prev" type="button" class="btn btn-outline" @click="goStep(stepNav.prev.id)">← {{ stepNav.prev.label }}</button>
+        <span v-else class="step-nav-gap"></span>
+        <span class="step-center"><span class="step-count" aria-label="入力の進み具合">{{ stepNav.index + 1 }} / {{ stepNav.total }}</span> <button type="button" class="btn btn-outline btn-sm" @click="jumpMissing()">未入力の欄へ</button> <button type="button" class="btn btn-outline btn-sm" @click="checkAllMissing()">全タブの抜けを確認</button><span v-if="jumpMsg" class="doc-note" style="display:block;">{{ jumpMsg }}</span>
+          <span v-if="missingList" class="doc-note" style="display:block;">
+            <template v-if="missingList.length === 0">どのタブも、必須の欄は、すべて入っています。</template>
+            <template v-else>未入力の必須の欄：<template v-for="m in missingList" :key="m.id"><a href="#" @click.prevent="goMissing(m.id)">{{ m.label }}（{{ m.n }}件）</a>　</template></template>
+          </span></span>
+        <button v-if="stepNav.next" type="button" class="btn btn-primary" @click="goStep(stepNav.next.id)">次へ：{{ stepNav.next.label }} →</button>
+        <span v-else class="step-nav-gap"></span>
+      </div>
     </div>
 
     <!-- プレビュー画面 -->
@@ -1489,7 +1707,13 @@
           <option v-for="pt in successorPatterns" :key="pt.id" :value="pt.id">{{ pt.name }}</option>
         </select>
       </div>
-      <div v-if="(docType === 'ichiranzu' || docType === 'setsumeizu') && totalPages > 1" class="toolbar" style="margin-top:-8px;">
+      <div v-if="(docType === 'ichiranzu' || docType === 'setsumeizu') && dualScreen.groups > 0" class="doc-note no-print dual-mode-switch" style="margin-bottom:8px;">
+          二重資格の人の書き方：
+          <label class="chk"><input type="radio" value="duplicate" v-model="dualCapacity.ichiranzu.mode"> 資格ごとに重複して記載（同一人物と付記）</label>
+          <label class="chk"><input type="radio" value="single" v-model="dualCapacity.ichiranzu.mode"> 1つの枠にまとめる</label>
+          （通達に定めがなく、登記所で扱いが分かれるおそれがあります。申出先の登記所に確認してください）
+        </div>
+        <div v-if="(docType === 'ichiranzu' || docType === 'setsumeizu') && totalPages > 1" class="toolbar" style="margin-top:-8px;">
         <button class="btn btn-outline btn-sm" :disabled="currentPage === 0" @click="prevPage">← 前のページ</button>
         <span style="align-self:center; font-size:13px; color:var(--text-secondary);">{{ currentPage + 1 }} / {{ totalPages }} ページ</span>
         <button class="btn btn-outline btn-sm" :disabled="currentPage === totalPages - 1" @click="nextPage">次のページ →</button>
@@ -1516,7 +1740,7 @@
               <td>
                 氏名　{{ deceased.name }}<br>
                 最後の住所　{{ deceased.lastAddr }}<br>
-                生年月日　{{ deceased.birth }}　　死亡年月日　{{ deceased.death }}
+                生年月日　{{ deceased.birth }}　　死亡年月日　{{ deceased.deathText || deceased.death }}
               </td>
             </tr>
             <tr>
@@ -1571,7 +1795,8 @@
           </table>
           <p class="doc-note">
             上記被相続人の法定相続情報一覧図を別添のとおり提出し、上記通数の法定相続情報一覧図の写しの交付を申出します。交付を受けた法定相続情報一覧図の写しについては、被相続人の死亡に起因する相続手続及び年金等手続においてのみ使用し、その他の用途には使用しません。<br>
-            申出の日から3か月以内に法定相続情報一覧図の写し及び返却書類を受け取らない場合は、廃棄して差し支えありません。
+            申出の日から3か月以内に法定相続情報一覧図の写し及び返却書類を受け取らない場合は、廃棄して差し支えありません。<template v-if="filing.minorCorrectionConsent"><br>
+            軽微な文字の訂正については全面的に承諾します。それだけのことで連絡しないでください。</template>
           </p>
           <p class="doc-office">
             {{ filing.officeName || '〇〇（地方）法務局　〇〇支局・出張所' }}　　宛
@@ -1853,6 +2078,208 @@
         </div>
 
         <!-- 被相続人名義の住所・氏名の変更（更正）登記申請書。遺贈・相続登記より先に、続けて申請する -->
+        <div v-else-if="docType === 'shinkoku'">
+          <div v-for="(sa, si) in shinkokuApplications" :key="sa.key" class="paper doc-paper print-page">
+            <div class="doc-note no-print" style="text-align:right;">（{{ si + 1 }}／{{ shinkokuApplications.length }}通）</div>
+            <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('相続人申出書（相続人申告登記）について', ['法務省の記載例（登記名義人が亡くなり、その相続人が申し出る場合）に合わせています。押印は不要、登録免許税もかかりません。', '申出人は、生存している被相続人の直接の相続人を並べています。1人だけで申し出てもよいので、不要な人は、書類を印刷する前に、手で消してください。', '氏名のふりがな・生年月日を書くと、住所証明情報（住民票の写し）を省略できます。', '相続関係説明図を添付すると、戸籍謄本の確認が早くなります（相続人申告登記用の様式は、法務省の記載例を参照）。', '登記名義人から第一次相続人、さらに申出人へと相続が続く場合（数次相続）の様式は、このプログラムでは出ません。'])">？</button></div>
+            <div v-if="sa.hasDead" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 亡くなっている相続人がいます。この申出書には載せていません（数次相続は未対応です。管轄の登記所に確認してください。印刷されません）。</div>
+            <div v-if="sa.properties.length === 0" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 不動産が入力されていません。「相続財産」タブで、不動産を入力してください（印刷されません）。</div>
+            <div class="doc-title">相 続 人 申 出 書</div>
+            <table class="moshidesho-table">
+              <tr><th>申出の目的</th><td>相続人申告</td></tr>
+              <tr><th>被相続人</th><td>{{ sa.decedentName }}の相続人<br>相続開始年月日　{{ sa.death }}</td></tr>
+              <tr>
+                <th>申 出 人</th>
+                <td>
+                  <div v-for="a in sa.owners" :key="a.id" class="touki-person">
+                    （申出人）　{{ a.addr }}<br>　　　　　　{{ a.name }}<br>
+                    <span class="touki-sub">（氏名ふりがな　{{ applicantInfo(a).kana }}）<br>（生年月日　{{ a.birth }}）<br>連絡先の電話番号　{{ registration.contact }}</span>
+                  </div>
+                  <div v-if="sa.owners.length === 0" class="touki-person">（申出人が選択されていません）</div>
+                </td>
+              </tr>
+              <tr>
+                <th>添付情報</th>
+                <td>申出人が登記名義人の相続人であることを証する情報（戸籍謄本等）<br>住所証明情報（氏名ふりがな・生年月日を記載したときは省略できます）</td>
+              </tr>
+              <tr>
+                <th>申出年月日・<br>登記所</th>
+                <td>{{ registration.applicationDate }}申出　{{ sa.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
+              </tr>
+              <tr>
+                <th>不動産の表示</th>
+                <td>
+                  <div v-for="pr in sa.properties" :key="pr.id" class="touki-prop">
+                    <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <div v-else-if="docType === 'junkakutei'">
+          <div v-for="ja in junkakuteiApplications" :key="ja.key" class="paper doc-paper print-page">
+            <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('準確定申告の付表について', ['国税庁の様式「確定申告書付表（兼相続人の代表者指定届出書）」の項目に合わせた下書きです。税務署に出す前に、国税庁の様式（最新）に書き写すか、見比べてください。', '相続人等が1人のときは、付表の提出を省略して差し支えないとされています（国税庁の記載例）。', '個人番号（マイナンバー）・職業・電話番号・取得した財産の価額・限定承認の有無・相続人等の代表者は、アプリでは決められないので、空欄にしています。手で書いてください。', '「相続分」は、法定相続分です。遺言や遺産分割で決まっているときは、指定の相続分に書き直します。押印の要否は、税務署に確認してください。'])">？</button></div>
+            <div v-if="ja.single" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 相続人等が1人のときは、付表を出さなくてよい取扱いです（印刷されません）。</div>
+            <div class="doc-title">死亡した者の　　年分の所得税及び復興特別所得税の確定申告書付表<br>（兼相続人の代表者指定届出書）</div>
+            <table class="moshidesho-table">
+              <tr><th>1　死亡した者の住所・氏名等</th><td>住所　{{ ja.decedentAddr }}<br>氏名　{{ ja.decedentName }}<br>相続開始年月日　{{ ja.death }}</td></tr>
+              <tr><th>2　相続人等の代表者の指定</th><td>（代表者を指定するときに書く）　氏名　＿＿＿＿＿＿＿＿</td></tr>
+              <tr><th>3　限定承認の有無</th><td>（限定承認しているときは、「限定承認」の文字を○で囲む）　限定承認</td></tr>
+              <tr>
+                <th>4　相続人等に関する事項</th>
+                <td>
+                  <div v-for="h in ja.heirs" :key="h.id" class="touki-person">
+                    住所　{{ h.addr }}<br>氏名　{{ h.name }}（フリガナ　{{ h.kana }}）<br>
+                    <span class="touki-sub">続柄　{{ h.role }}　生年月日　{{ h.birth }}　相続分（法定）　{{ h.share }}<br>個人番号　＿＿＿＿＿＿＿＿＿＿＿＿　職業　＿＿＿＿　電話番号　＿＿＿＿＿＿＿＿<br>相続又は遺贈により取得した財産の価額　＿＿＿＿＿＿＿＿円</span>
+                  </div>
+                  <div v-if="ja.heirs.length === 0" class="touki-person">（相続人が入力されていません）</div>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <div v-else-if="docType === 'bunkatsu'">
+          <div v-for="ba in bunkatsuApplications" :key="ba.key" class="paper doc-paper print-page">
+            <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('申告期限後3年以内の分割見込書について', ['国税庁の様式の項目（分割されていない理由・分割の見込みの詳細・適用を受けようとする特例等）に合わせた下書きです。税務署に出す前に、国税庁の最新の様式と見比べてください。', '相続税の申告書に添えて、申告期限までに出します。出し忘れると、後から特例を使えなくなるおそれがあります。', '申告期限から3年以内に遺産が分割できないときは、別に「遺産が未分割であることについてやむを得ない事由がある旨の承認申請書」（申告期限後3年を過ぎた日の翌日から2か月以内）が要ります。', '分割できたら、その日の翌日から4か月以内に、更正の請求をします。'])">？</button></div>
+            <div v-if="!ba.reason || !ba.detail" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 「分割されていない理由」「分割の見込みの詳細」が、空です。「作成する書類」のタブで書いてください（印刷されません）。</div>
+            <div class="doc-title">申告期限後3年以内の分割見込書</div>
+            <p class="kyo-p">被相続人の氏名　{{ ba.decedentName }}</p>
+            <p class="kyo-p">相続税の申告書「第11表（相続税がかかる財産の明細書）」に記載されている財産のうち、まだ分割されていない財産については、申告書の提出期限後3年以内に分割する見込みです。<br>なお、分割されていない理由及び分割の見込みの詳細は、次のとおりです。</p>
+            <p class="kyo-p">1　分割されていない理由<br><span style="white-space:pre-wrap;">{{ ba.reason }}</span></p>
+            <p class="kyo-p">2　分割の見込みの詳細<br><span style="white-space:pre-wrap;">{{ ba.detail }}</span></p>
+            <p class="kyo-p">3　適用を受けようとする特例等<br>
+              {{ ba.haigusha ? '☑' : '☐' }}　配偶者に対する相続税額の軽減（相続税法第19条の2第1項）<br>
+              {{ ba.shoki ? '☑' : '☐' }}　小規模宅地等についての相続税の課税価格の計算の特例（租税特別措置法第69条の4第1項）<br>
+              {{ ba.jigyo ? '☑' : '☐' }}　特定事業用資産についての相続税の課税価格の計算の特例（租税特別措置法第69条の5第1項）<br>
+              {{ ba.kyuJigyo ? '☑' : '☐' }}　平成21年法律第13号による改正前の租税特別措置法第69条の5第1項の規定による特定事業用資産についての相続税の課税価格の計算の特例</p>
+          </div>
+        </div>
+        <div v-else-if="docType === 'houki'">
+          <template v-for="ha in houkiApplications" :key="ha.key">
+            <div class="paper doc-paper print-page">
+              <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('相続放棄申述書について', ['裁判所の様式（相続の放棄の申述書）の項目に合わせた下書きです。出す前に、裁判所のウェブサイトの最新の書式・記載例と見比べてください。', '戸籍の添付書類は、家庭裁判所の案内（被相続人の住民票除票または戸籍附票、死亡の記載のある戸籍謄本、申述人の戸籍謄本など）で確認してください。', '本籍・職業は、アプリでは入力しないので、手で書いてください。', '出す前に、財産を処分しないでください（単純承認とみなされ、放棄できなくなるおそれがあります）。'])">？</button></div>
+              <div class="doc-title">相 続 放 棄 申 述 書</div>
+              <p class="kyo-p">{{ ha.court || '〇〇家庭裁判所' }}　御中</p>
+              <p class="kyo-p">{{ registration.applicationDate }}</p>
+              <p class="kyo-p">申述人　{{ ha.name }}　（押印）<br>
+                <template v-if="ha.info.status === 'minor' || ha.info.status === 'ward'">（法定代理人　{{ ha.info.repRole }}　{{ ha.info.repName }}　（押印））<br>（法定代理人の住所　{{ ha.info.repAddr }}）</template></p>
+              <table class="moshidesho-table">
+                <tr><th rowspan="5">申述人</th><td>本籍　＿＿＿＿＿＿＿＿＿＿＿＿（手で書く）</td></tr>
+                <tr><td>住所　{{ ha.addr }}</td></tr>
+                <tr><td>氏名　{{ ha.name }}　　生年月日　{{ ha.birth }}</td></tr>
+                <tr><td>職業　＿＿＿＿＿＿（手で書く）</td></tr>
+                <tr><td>被相続人との関係　{{ ha.role }}</td></tr>
+                <tr><th rowspan="4">被相続人</th><td>本籍　{{ ha.decHonseki || '＿＿＿＿＿＿＿＿＿＿＿＿（手で書く）' }}</td></tr>
+                <tr><td>最後の住所　{{ ha.decAddr }}</td></tr>
+                <tr><td>氏名　{{ ha.decName }}</td></tr>
+                <tr><td>死亡年月日　{{ ha.death }}</td></tr>
+              </table>
+            </div>
+            <div class="paper doc-paper print-page">
+              <div class="doc-title">申 述 の 趣 旨</div>
+              <p class="kyo-p">相続の放棄をする。</p>
+              <div class="doc-title">申 述 の 理 由</div>
+              <p class="kyo-p">1　相続の開始を知った日<br>
+                {{ ha.know === 'death' ? '☑' : '☐' }} 被相続人死亡の当日　{{ ha.know === 'notice' ? '☑' : '☐' }} 死亡の通知を受けた日　{{ ha.know === 'senior' ? '☑' : '☐' }} 先順位者の相続放棄を知った日　{{ ha.know === 'other' ? '☑' : '☐' }} その他<br>
+                （{{ ha.knowDate || '年　月　日' }}）</p>
+              <p class="kyo-p">2　放棄の理由<br>
+                {{ ha.reason === 'gift' ? '☑' : '☐' }} 被相続人から生前に贈与を受けている　{{ ha.reason === 'stable' ? '☑' : '☐' }} 生活が安定している　{{ ha.reason === 'few' ? '☑' : '☐' }} 遺産が少ない　{{ ha.reason === 'spread' ? '☑' : '☐' }} 遺産を分散させたくない　{{ ha.reason === 'debt' ? '☑' : '☐' }} 債務超過のため　{{ ha.reason === 'other' ? '☑' : '☐' }} その他</p>
+              <p class="kyo-p">3　相続財産の概略<br><span style="white-space:pre-wrap;">{{ ha.assets || '（分かる範囲で、手で書く）' }}</span></p>
+            </div>
+          </template>
+          <div v-if="houkiApplications.length === 0" class="doc-note doc-warn" style="color:var(--danger);">⚠ 放棄する人が選ばれていません。「作成する書類」のタブで、放棄する人にチェックを入れてください。</div>
+        </div>
+        <div v-else-if="docType === 'iryubun'">
+          <div v-for="ia in iryubunApplications" :key="ia.key" class="paper doc-paper print-page">
+            <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('遺留分侵害額請求の通知書について', ['民法第1046条第1項（遺留分侵害額に相当する金銭の支払請求）に基づく通知の文例です。法律の専門家の確認を受けたものではありません。', '請求の期限は、相続の開始と遺留分を侵害する贈与・遺贈があったことを知った時から1年、相続開始から10年です（民法第1048条）。', '金額は、まだ決まっていなくても、請求の意思表示ができます。具体的な金額は、遺産の評価などによるので、専門家に相談してください。', '届いたことを証明するため、配達証明付きの内容証明郵便で送るのが一般的です。控えを手元に残してください。'])">？</button></div>
+            <div v-if="!ia.toName" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 相手方の氏名が空です。「作成する書類」のタブで書いてください（印刷されません）。</div>
+            <div class="doc-title">通　知　書</div>
+            <p class="kyo-p" style="text-align:right;">{{ registration.applicationDate }}</p>
+            <p class="kyo-p">{{ ia.toAddr }}<br>{{ ia.toName }}　殿</p>
+            <p class="kyo-p" style="text-align:right;">{{ ia.addr }}<br>{{ ia.name }}　（押印）</p>
+            <p class="kyo-p">被相続人{{ ia.decName }}（{{ ia.death }}死亡）の相続に関し、次のとおり通知します。</p>
+            <p class="kyo-p">1　私は、被相続人の{{ ia.role }}であり、遺留分を有する相続人です。</p>
+            <p class="kyo-p">2　{{ ia.cause === 'gift' ? '被相続人は、生前に、あなたに対して、次の贈与をしました。' : '被相続人の遺言には、次のとおり記載されています。' }}<br><span style="white-space:pre-wrap;">{{ ia.detail || '（侵害の内容を、手で書く）' }}</span></p>
+            <p class="kyo-p">3　このため、私の遺留分が侵害されています。</p>
+            <p class="kyo-p">4　よって、私は、あなたに対し、民法第1046条第1項に基づき、遺留分侵害額に相当する金銭の支払を請求します。具体的な金額と支払方法については、あらためて協議させていただきます。</p>
+          </div>
+          <div v-if="iryubunApplications.length === 0" class="doc-note doc-warn" style="color:var(--danger);">⚠ 請求する人が選ばれていません。「作成する書類」のタブで選んでください。</div>
+        </div>
+        <div v-else-if="docType === 'kosekireq'">
+          <div v-for="ka in kosekireqApplications" :key="ka.key" class="paper doc-paper print-page">
+            <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('戸籍謄本等の郵送請求書について', ['市区町村ごとに様式があることが多いので、請求先のウェブサイトで確認し、あればその様式を使ってください。', '同封するもの：請求者の本人確認書類の写し、手数料分の定額小為替（市区町村の案内で金額を確認）、返信用の封筒（宛名を書き、切手を貼る）、相続人であることが分かる戸籍の写し（被相続人との関係を示すため）。', '請求できる人は、戸籍に記載されている人・配偶者・直系の親族などです（戸籍法第10条。原文は、この調査で未確認）。兄弟姉妹などは、相続手続のためであることの説明を求められることがあります。', '本籍・筆頭者が分からないときは、先に住民票の除票・戸籍の附票で、確かめてください。'])">？</button></div>
+            <div v-if="!ka.city" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 請求先の市区町村が空です（印刷されません）。</div>
+            <div class="doc-title">戸籍（除籍・改製原戸籍）謄本等の請求書</div>
+            <p class="kyo-p" style="text-align:right;">{{ registration.applicationDate }}</p>
+            <p class="kyo-p">{{ ka.city || '〇〇市（区町村）長' }}　殿</p>
+            <p class="kyo-p">次の戸籍謄本等を、郵送で請求します。</p>
+            <table class="moshidesho-table">
+              <tr><th>請求者</th><td>住所　{{ ka.addr }}<br>氏名　{{ ka.name }}　（押印）<br>電話番号　{{ ka.tel }}</td></tr>
+              <tr><th>本籍</th><td>{{ ka.honseki || '（手で書く）' }}</td></tr>
+              <tr><th>筆頭者</th><td>{{ ka.head }}</td></tr>
+              <tr><th>請求する人</th><td>{{ ka.decName }}（{{ ka.death }}死亡）　請求者との関係：被相続人（請求者は、被相続人の{{ ka.role }}）</td></tr>
+              <tr><th>請求する書類</th><td>{{ ka.ko ? '☑' : '☐' }} 戸籍謄本（全部事項証明書）　{{ ka.jo ? '☑' : '☐' }} 除籍謄本　{{ ka.kai ? '☑' : '☐' }} 改製原戸籍謄本<br>通数　{{ ka.copies }}（出生から死亡までの連続したものを、請求します）</td></tr>
+              <tr><th>使用目的</th><td>相続手続（不動産の相続登記・預貯金の解約など）のため</td></tr>
+              <tr><th>同封するもの</th><td>本人確認書類の写し／手数料分の定額小為替／返信用封筒（切手貼付）／相続人であることが分かる戸籍の写し</td></tr>
+            </table>
+          </div>
+          <div v-if="kosekireqApplications.length === 0" class="doc-note doc-warn" style="color:var(--danger);">⚠ 請求する人が選ばれていません。「作成する書類」のタブで選んでください。</div>
+        </div>
+        <div v-else-if="docType === 'shounin'">
+          <div v-for="sh in shouninApplications" :key="sh.key" class="paper doc-paper print-page">
+            <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('承認申請書について', ['国税庁の「遺産が未分割であることについてやむを得ない事由がある旨の承認申請書」（記載要領 R8.9）の項目に合わせた下書きです。様式の体裁・番号は、国税庁の最新の様式と見比べてください（この書類では、確認できた項目だけに番号を付けています）。', '提出期限は、申告期限後3年を経過する日の翌日から2か月以内です。特例の種類ごとに1通で、選んだ特例ごとに1枚ずつ作っています。', '適用を受ける相続人等が2人以上のとき（配偶者の軽減を除く特例）は、各相続人等が連署します。', 'やむを得ない事由に応じて添付する書類（国税庁の様式の（注）を参照。判決・訴状・調停の写しなど）の番号は、様式の上で、手で○を付けてください。'])">？</button></div>
+            <div v-if="!sh.reason || !sh.office" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ 提出先の税務署か、「やむを得ない理由」が空です。「作成する書類」のタブで書いてください（印刷されません）。</div>
+            <div class="doc-title">遺産が未分割であることについてやむを得ない事由がある旨の承認申請書</div>
+            <p class="kyo-p">{{ sh.office || '〇〇税務署長' }}　殿</p>
+            <p class="kyo-p" style="text-align:right;">{{ registration.applicationDate }}</p>
+            <p class="kyo-p">申請者（相続人等）<br>
+              <template v-for="p in sh.people" :key="p.id">住所　{{ p.addr }}<br>氏名　{{ p.name }}（{{ p.role }}）<br></template>
+              <template v-if="sh.people.length === 0">（申請者が選ばれていません）<br></template>電話番号　{{ sh.tel }}</p>
+            <p class="kyo-p">次の特例の適用を受けたいので、被相続人の遺産が未分割であることについて、やむを得ない事由があることの承認を申請します。<br>特例：{{ sh.special }}</p>
+            <p class="kyo-p">被相続人　住所　{{ sh.decAddr }}　氏名　{{ sh.decName }}<br>相続開始の日　{{ sh.death }}<br>相続税の申告書を提出した日　{{ sh.filed }}</p>
+            <p class="kyo-p">４　遺産が未分割であることについてのやむを得ない理由<br><span style="white-space:pre-wrap;">{{ sh.reason }}</span></p>
+            <p class="kyo-p">（注）やむを得ない事由に応じてこの申請書に添付すべき書類は、国税庁の様式の（注）に従い、該当する番号を○で囲み、その書類の写し等を添付してください。</p>
+          </div>
+          <div v-if="shouninApplications.length === 0" class="doc-note doc-warn" style="color:var(--danger);">⚠ 適用を受けようとする特例が選ばれていません。「作成する書類」のタブで選んでください。</div>
+        </div>
+        <div v-else-if="docType === 'willdraft'">
+          <div v-if="willDraftModel">
+            <div class="doc-note no-print" style="color:var(--danger);">【見本です】本文は、全文を、<strong>ご自身で、手書き（自書）</strong>で書き写してください。パソコンで作った本文や、代筆の本文は、無効です。日付・氏名も自書し、押印します。財産目録だけは、パソコンで作ったものでも、よい（各ページに署名・押印）。詳しくは、手引きの「遺言書を作る」へ。</div>
+            <div v-for="(w, wi) in willDraftModel.warnings" :key="'w' + wi" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ {{ w }}</div>
+            <div class="paper doc-paper print-page">
+              <div class="doc-title">遺　言　書（文例）</div>
+              <p class="kyo-p">遺言者　{{ willDraftModel.testator }}は、次のとおり、遺言する。</p>
+              <p v-for="(c, ci) in willDraftModel.clauses" :key="ci" class="kyo-p">第{{ ci + 1 }}条　{{ c }}</p>
+              <p v-if="willDraftModel.note" class="kyo-p">付言事項<br><span style="white-space:pre-wrap;">{{ willDraftModel.note }}</span></p>
+              <p class="kyo-p">令和　　年　　月　　日</p>
+              <p class="kyo-p">{{ willDraftModel.addr || '（住所）' }}<br>遺言者　{{ willDraftModel.testator }}　　　　　　　（押印）</p>
+            </div>
+            <div class="paper doc-paper print-page">
+              <div class="doc-title">別紙　財産目録</div>
+              <p class="kyo-p">1　不動産</p>
+              <p v-for="e in willDraftModel.estates" :key="'e' + e.no" class="kyo-p">（{{ e.no }}）<template v-for="(ln, li) in e.lines" :key="li">{{ ln }}<br></template></p>
+              <p v-if="willDraftModel.estates.length === 0" class="kyo-p">（不動産は、「相続財産」タブで入力します）</p>
+              <p class="kyo-p">2　預貯金・その他の財産</p>
+              <p v-for="(o, oi) in willDraftModel.others" :key="'o' + oi" class="kyo-p">（{{ oi + 1 }}）{{ o }}</p>
+              <p v-if="willDraftModel.others.length === 0" class="kyo-p">（預貯金などは、「相続財産」タブの「その他の財産」で、金融機関名・支店名・預金の種類・口座番号まで入力します）</p>
+              <p class="kyo-p" style="margin-top:24px;">署名　{{ willDraftModel.testator }}　　　　　　　（押印）</p>
+            </div>
+            <div class="reg-card no-print will-summary">
+              <div class="reg-card-title">この遺言で、誰が何を取得するか（確認）</div>
+              <table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;">取得する人</th><th style="text-align:left;">取得する財産</th></tr></thead>
+                <tbody><tr v-for="b in willDraftModel.byPerson" :key="b.id"><td>{{ b.name }}</td><td>{{ b.items.join('、') }}</td></tr></tbody></table>
+              <div v-if="willDraftModel.byPerson.length === 0" class="doc-note">まだ、取得する人が決まっていません。</div>
+            </div>
+            <div class="reg-card no-print will-ryubun">
+              <div class="reg-card-title">遺留分の確認（財産の評価額は、入力されていないので、割合だけです）</div>
+              <table class="data-table" style="width:100%;border-collapse:collapse;"><thead><tr><th style="text-align:left;">人</th><th style="text-align:left;">遺留分</th><th style="text-align:left;">遺言での取得</th></tr></thead>
+                <tbody><tr v-for="r in willDraftModel.ryubun" :key="r.id"><td>{{ r.name }}（{{ r.role }}）</td><td>全体の{{ r.frac || '—' }}</td><td :style="r.noGain ? 'color:var(--danger);' : ''">{{ r.noGain ? '⚠ 記載なし（遺留分侵害額請求を受けるおそれ）' : '記載あり（遺留分に足りるかは、評価額で確認）' }}</td></tr></tbody></table>
+              <div v-if="willDraftModel.sibNote" class="doc-note">兄弟姉妹には、遺留分がありません（民法第1042条）。兄弟姉妹が相続人のときは、配偶者に全財産を相続させる遺言を、有効に作れます。</div>
+              <div class="doc-note">遺留分は、遺言があっても、請求できる最低限の取り分です（侵害額の請求期限は、知った時から1年）。取得する財産が、遺留分に満たないときも、請求を受けるおそれがあります。</div>
+            </div>
+          </div>
+        </div>
         <div v-else-if="docType === 'hozon'">
           <div v-if="hozonApplications.length === 0" class="paper doc-paper">
             <div class="doc-note">所有権保存登記の対象がありません。「相続財産」タブで、建物の「所有権の登記」を「表題登記だけ」にしてください。</div>
@@ -2000,7 +2427,7 @@
           </div>
           <div v-if="legalWarnings.some(w => w.info)" class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('書類についての説明', legalWarnings.filter(w => w.info).map(w => w.text))">？</button></div>
 <div v-for="w in legalWarnings.filter(w => !w.info)" :key="w.text" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ {{ w.text }}</div>
-          <p class="kyo-p">{{ deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }} の死亡によって開始した相続の共同相続人である{{ joinNames(kyogishoSigners.map(h => h.name || '〇〇')) }}は、本日、その相続財産について、次のとおり遺産分割の協議を行った。</p>
+          <p class="kyo-p">{{ deceased.deathText || deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }} の死亡によって開始した相続の共同相続人である{{ joinNames(kyogishoSigners.map(h => h.name || '〇〇')) }}は、本日、その相続財産について、次のとおり遺産分割の協議を行った。</p>
           <div v-if="kyogishoGroups.length === 0" class="doc-note">分割する不動産が入力されていません。「相続財産」タブで追加してください。</div>
           <div v-for="(g, gi) in kyogishoGroups" :key="g.pattern.id" class="kyo-article">
             <p class="kyo-p">{{ zen(gi + 1) }}　相続財産のうち、下記の{{ kyoKindWord(g) }}は、{{ acquirerText(g) }}が相続する。</p>
@@ -2015,6 +2442,7 @@
           <p v-if="kyogishoNos.other" class="kyo-p">{{ zen(kyogishoNos.other) }}　{{ agreement.otherAssets }}</p>
           <p v-if="kyogishoNos.future" class="kyo-p">{{ zen(kyogishoNos.future) }}　上記以外の遺産及び後日判明した遺産は、{{ futureHeirName() }}が相続する。</p>
           <p class="kyo-p">この協議を証するため、本遺産分割協議書を{{ zen(kyogishoSigners.length) }}通作成して、それぞれに署名、押印し、各自１通を保有するものとする。</p>
+          <p v-for="(t, ti) in kyogishoDualNote" :key="'dual' + ti" class="kyo-p">なお、{{ t }}</p>
           <p class="kyo-p" data-tip="date_kyogisho">{{ agreement.date }}</p>
           <div v-for="sg in kyogishoSignerList" :key="sg.person.id" class="touki-person">
             {{ sg.person.addr }}<br>
@@ -2064,7 +2492,7 @@
               <p class="kyo-p">（{{ g.first.special ? '５' : '４' }}）当事者<br>　　権利者　{{ spouse.addr }}　{{ spouse.name }}<br><template v-for="o in g.first.owners" :key="o.id">　　義務者　{{ o.addr }}　{{ o.name }}<br></template></p>
               <p class="kyo-p">（{{ g.first.special ? '６' : '５' }}）不動産の表示<br><template v-for="ha in g.items" :key="ha.id"><template v-for="(ln, li) in ha.propLines" :key="li">　　{{ ln }}<br></template></template></p>
               <p class="kyo-p">２　登記の原因となる事実又は法律行為</p>
-              <p v-if="g.first.kind === 'bunkatsu'" class="kyo-p">（１）{{ deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }}（被相続人）は死亡し、相続が開始した。<br>
+              <p v-if="g.first.kind === 'bunkatsu'" class="kyo-p">（１）{{ deceased.deathText || deceased.death }}、{{ deceased.lastAddr }} {{ deceased.name }}（被相続人）は死亡し、相続が開始した。<br>
               （２）{{ g.buildingWord }}は、被相続人の財産に属し、被相続人の配偶者である{{ spouse.name }}は、相続開始の時、{{ g.buildingWord }}に居住していた。<br>
               （３）{{ g.first.causeDate }}、被相続人の共同相続人全員は、遺産分割協議により、{{ spouse.name }}が{{ g.buildingWord }}につき配偶者居住権（存続期間：{{ g.first.termText }}<template v-if="g.first.special">。第三者に居住建物の使用又は収益をさせることができる</template>）を取得し、<template v-for="(o, oi) in g.first.owners" :key="o.id">{{ oi ? '、' : '' }}{{ o.name }}</template>が{{ g.buildingWord }}の所有権を取得することと定めた。</p>
               <p v-else-if="g.first.kind === 'izo'" class="kyo-p">（１）遺言者{{ deceased.name }}（住所 {{ deceased.lastAddr }}）は、{{ g.first.contractDate }}付け遺言書のとおり、{{ g.buildingWord }}について、権利者（甲）{{ spouse.name }}に配偶者居住権を遺贈する旨の遺言をした。<br>
@@ -2477,7 +2905,7 @@
 <footer class="app-footer">
   <div class="app-footer-note app-footer-privacy"><strong>個人情報の扱い</strong>　このプログラムは、利用者が入力した氏名・住所・生年月日などの個人情報を、収集しません。入力した内容は、お使いのブラウザ内のJavaScriptだけで処理し、外部へ送信されません。保存は、お使いの機器へのファイル保存です。ブラウザに記録するのは、画面の色（ライトモード・ダークモード）の設定だけです。（画面を動かす部品Vueを読み込むときだけ、インターネットに接続します。）</div>
   <div class="app-footer-note app-footer-ai"><strong>AIについて</strong>　このプログラムは、生成AI（Anthropic社のClaude）を使って作りました（設計・プログラムの作成・動作の確認）。ただし、AIを使ったのは、<strong>プログラムを作るとき</strong>だけです。書類を作るときに、AIは動いていません。書類は、プログラムに組み込まれた決まったルール（法務局の見本・記載例など）に従って、入力された内容から作られます。入力した内容が、AIに送られることも、AIの学習に使われることもありません。AIが作ったプログラムなので、誤りが残っていることがあります。提出前に、書類の内容と、法務局の最新の取扱いを確認してください。</div>
-  <div class="app-footer-version">法定相続情報一覧図作れるかもプログラム <span id="app-revised">Ver.1.70 (2026.11.21)</span></div>
+  <div class="app-footer-version">法定相続情報一覧図作れるかもプログラム <span id="app-revised">Ver.4.10 (2026.11.23)</span></div>
 </footer>
 
 <!-- 分割したJSファイル。読み込み順は依存関係の順

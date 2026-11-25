@@ -1161,3 +1161,21 @@ label.chk.dead-check { padding: 3px 10px 3px 8px; font-size: 12px; background: v
 /* 配偶者欄の「配偶者居住権」チェック（配偶者が生存していることが前提） */
 label.chk.spouse-right-check { margin-left: 4px; padding: 3px 10px 3px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--badge-applicant-bg, #e8f0fe); color: var(--badge-applicant-fg, #1a56c4); border-radius: 999px; }
 label.chk.spouse-right-check input:disabled + span { opacity: 0.5; }
+
+/* 住所欄の下のお知らせ（市区町村名を直したとき・郵便番号から字名を入れたとき） */
+.addr-input-wrap { width: 100%; }
+.addr-note { font-size: 12px; line-height: 1.6; margin-top: 3px; color: #475569; }
+.addr-fixed { color: #0f5132; }
+.addr-undo { margin-left: 8px; padding: 1px 8px; font-size: 12px; }
+@media print { .addr-note { display: none; } }
+
+/* 入力タブの下の「前へ／次へ」 */
+.step-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-color-strong); }
+.step-nav .btn { max-width: 46%; white-space: normal; }
+.step-count { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.step-nav-gap { min-width: 1px; }
+.haigusha-fixed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* 入力タブの見出しの、未入力の必須の数（色分けと同じ数え方） */
+.input-tabs .nav-tab[data-missing]::after { content: attr(data-missing); display: inline-block; min-width: 16px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; line-height: 16px; text-align: center; vertical-align: middle; }
+.step-center { text-align: center; }

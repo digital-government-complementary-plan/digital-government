@@ -406,6 +406,20 @@
     }
     return out;
   }
+  // 同じ手続の中で、生年月日が同じ（氏名は違う）人。旧姓・改名で、同じ人が2回入っているかもしれない（双子の可能性もある）
+  function dualHints(data) {
+    const es = entriesOf(data).filter((e) => e.capacity !== "after_heir");
+    const out = [];
+    for (let i = 0; i < es.length; i++) {
+      for (let j = i + 1; j < es.length; j++) {
+        const a = es[i].p, b = es[j].p;
+        if (!a.pid || !b.pid || a.pid === b.pid || !a.name || !b.name || a.name === b.name) continue;
+        if (!hasDate(a.birth) || a.birth !== b.birth) continue;
+        out.push({ aName: a.name, bName: b.name, aId: a.id, bId: b.id, aLabel: capLabel(es[i]), bLabel: capLabel(es[j]) });
+      }
+    }
+    return out;
+  }
   // 二重資格者を、一覧図に載せる資格の既定（利用者が選ばないとき）
   function defaultShow(caps, policy) {
     const has = (c) => caps.indexOf(c) >= 0;
@@ -714,7 +728,7 @@
     parseJa, dateKey, compareDate, hasDate, newPid, newEntryId, walkPersons, ensurePids,
     normalizeLedger, emptyLedger, acquirerUnits, isSuccessorIn, parseShare, ownShare, reduce, fracText, sameFrac,
     buildView, addressAt, latestAddress, replacePid, mergeLedgerPeople, REAL_ESTATE,
-    entriesOf, dualGroups, dualCandidates, defaultShow, applyDualDisplay, dedupeByPid, deathKindOf, CAP_NAMES, capsOf, plainRole,
+    entriesOf, dualGroups, dualCandidates, dualHints, defaultShow, applyDualDisplay, dedupeByPid, deathKindOf, CAP_NAMES, capsOf, plainRole,
     normRelations, importRelations, deriveFamily, graphCapacities, checkRelations, checkCase,
     formatWareki, deadlineAfterYears, eighteenthBirthday
   };

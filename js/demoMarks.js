@@ -28,6 +28,8 @@
     if (el.hasAttribute("data-req") || el.classList.contains("person-item-name-input")) return true;
     if (/郵便番号/.test(el.placeholder || "")) return false;   // 郵便番号は、住所の補助（住所から自動で入る）
     const t = labelText(el);
+    // 遺言を作る人が、自分を「被相続人」として入力するとき（遺言書の文例を作るとき）は、死亡の日は、まだない
+    if (root.__willMaking && t != null && /死亡/.test(t)) return false;
     return t != null && !OPTIONAL_WORDS.test(t);
   }
   function apply(el, cls) {
@@ -37,7 +39,7 @@
     if (cls) el.classList.add(cls);
     el.__fm = cls;
   }
-  function clear() { fields().forEach((el) => apply(el, "")); }
+  function clear() { fields().forEach((el) => apply(el, "")); badges(); }
   function refresh() {
     if (!root.document) return;
     if (!state.on) { clear(); return; }
@@ -54,6 +56,25 @@
       else if (state.demo) cls = el.__fmBase === v ? "fm-demo" : "fm-edited";
       apply(el, cls);
     });
+    badges();
+  }
+  // 指定した範囲（タブの中身など）の、未入力の必須の欄。色分けの有無（オン・オフ）に関係なく数える
+  function missingIn(panel) {
+    if (!panel) return [];
+    return fields().filter((el) => panel.contains(el)).filter((el) => {
+      if (el.value !== "") return false;
+      if (el.tagName === "SELECT") { const ed = el.closest(".era-date"); if (ed && Array.from(ed.querySelectorAll("input")).every((i) => i.value === "")) return false; }
+      return requiredLike(el);
+    });
+  }
+  // 入力タブの見出しに、未入力の必須の欄の数を出す（タブ＝data-tab。数は data-missing。見た目は CSS）
+  function badges() {
+    const tabs = root.document.querySelectorAll(".input-tabs .nav-tab[data-tab]");
+    tabs.forEach((t) => {
+      const panel = root.document.querySelector('.view-input [data-tab="' + t.getAttribute("data-tab") + '"]');
+      const n = state.on && panel ? panel.querySelectorAll(".fm-empty").length : 0;
+      if (n > 0) t.setAttribute("data-missing", String(n)); else t.removeAttribute("data-missing");
+    });
   }
   function schedule() {
     if (state.timer) return;
@@ -67,8 +88,8 @@
   }
   function setOn(on) { state.on = !!on; refresh(); }
   if (root.document) {
-    ["input", "change"].forEach((ev) => root.document.addEventListener(ev, schedule, true));
+    ["input", "change", "click"].forEach((ev) => root.document.addEventListener(ev, schedule, true));
   }
-  NS.DemoMarks = { snapshot, refresh, setOn, state };
+  NS.DemoMarks = { snapshot, refresh, setOn, state, missingIn };
   root.DemoMarks = NS.DemoMarks;
 })(typeof window !== "undefined" ? window : globalThis);
