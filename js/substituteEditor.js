@@ -72,8 +72,8 @@
           <div v-if="isExpandedFn(sub.id)" class="person-detail" @click.stop>
             <div class="form-row">
               <div v-if="!isCompact(sub)" class="form-group">
-                <label>続柄</label>
-                <paren-input v-model="sub.role" placeholder="長男"></paren-input>
+                <label>続柄 <button type="button" class="note-q" title="戸籍のとおりに書きます" aria-label="続柄の説明" @click.stop.prevent="$root.openRoleNote()">？</button></label>
+                <paren-input v-model="sub.role" placeholder="長男" :candidates="$root.roleCandidates('sub')"></paren-input>
               </div>
             </div>
             <div v-if="!isCompact(sub)" class="form-group">
@@ -91,9 +91,9 @@
               <label>申出人</label>
             </div>
             <div v-if="toggleCaseFn && (!deadApi || deadApi.entered(sub))" class="case-link-row"><label class="chk case-link-check"><input type="checkbox" :checked="!!(caseLinkedFn && caseLinkedFn(sub))" @change="toggleCaseFn(sub, $event)"><span>この方を被相続人とする手続も作る</span></label></div>
-            <div v-if="showIchiranzu && !isCompact(sub) && (!creatorPerson || creatorPerson.id === sub.id)" class="checkbox-group">
-              <input type="checkbox" :checked="sub.isCreator" @change="onCreatorChange(sub)">
-              <label>作成者</label>
+            <div v-if="showIchiranzu && !isCompact(sub)" class="checkbox-group">
+              <input type="checkbox" :checked="sub.isCreator" :disabled="!!sub.death" @change="onCreatorChange(sub)">
+              <label>作成者 <button type="button" class="note-q" title="説明" aria-label="作成者の説明" @click.stop.prevent="$root.openCreatorNote()">？</button></label>
             </div>
             <substitute-editor
               v-if="(allowRecursive || (deathKindFn && deathKindFn(sub) === 'after')) && sub.substitutes && (!deadApi || deadApi.wanted(sub))"

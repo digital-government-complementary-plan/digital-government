@@ -80,7 +80,7 @@
   // 続柄の入力部品。入力欄にはカッコを出さず、中身（長男・妻など）だけを入力する。
   // カッコは自動で付き、保存される値は「（長男）」のようにカッコつき（図に出力するときもカッコつき）。
   const ParenInput = {
-    props: { modelValue: { type: String, default: "" }, placeholder: { type: String, default: "" } },
+    props: { modelValue: { type: String, default: "" }, placeholder: { type: String, default: "" }, candidates: { type: Array, default: () => [] } },
     emits: ["update:modelValue"],
     data() { return { composing: false }; },
     computed: {
@@ -94,9 +94,10 @@
         this.$emit("update:modelValue", clean.trim() ? "（" + clean + "）" : "");
       },
       onInput(e) { if (!this.composing && !e.isComposing) this.commit(e); },
+      pick(c) { this.$emit("update:modelValue", "（" + c + "）"); },
       onCompEnd(e) { this.composing = false; this.commit(e); }
     },
-    template: `<span class="paren-input"><input type="text" class="paren-field" :value="inner" :placeholder="placeholder" @input="onInput" @compositionstart="composing = true" @compositionend="onCompEnd" @click.stop></span>`
+    template: `<span class="paren-input"><input type="text" class="paren-field" :value="inner" :placeholder="placeholder" @input="onInput" @compositionstart="composing = true" @compositionend="onCompEnd" @click.stop><span v-if="candidates.length" class="paren-cands"><button type="button" v-for="c in candidates" :key="c" @mousedown.prevent="pick(c)" @click.stop>{{ c }}</button></span></span>`
   };
   // 亡くなっている人の入力欄（「死亡」にチェックを入れたあとに出る）。
   // 死亡年月日（元号のプルダウン＋数字）を入力する。被相続人より先か後かは、日付で判定する。
@@ -118,11 +119,11 @@
         </div>
         <div v-if="judgeFn(person)" class="dead-judge">{{ judgeFn(person) }}</div>
         <div class="form-group">
-          <label>戸籍の死亡の記載（推定・範囲・不詳のときだけ。登記原因の日付に使います）</label>
+          <label>戸籍の死亡の記載（推定・不詳のときだけ） <button type="button" class="note-q" title="説明" aria-label="説明" @click.stop.prevent="$root.openDeathEstNote()">？</button></label>
           <input type="text" v-model="person.deathText" placeholder="例：推定令和8年7月1日／令和8年7月1日から同月10日の間／年月日不詳" @click.stop>
         </div>
         <div class="form-group">
-          <label>被相続人との死亡の先後（日付から決まらないときや、先後が分からないときに選ぶ）</label>
+          <label>死亡の先後（日付から決まらないときに選ぶ）</label>
           <select v-model="person.deathOrder" @click.stop>
             <option value="">日付から自動で判定する</option>
             <option value="before">被相続人より先に亡くなった</option>
@@ -628,6 +629,10 @@
         shouninIds: [], shouninOffice: "", shouninFiled: "", shouninReason: "", shouninHaigusha: false, shouninShoki: false, shouninSanrin: false, shouninKyuJigyo: false,
         houki: false,               // 相続放棄の申述書（家庭裁判所に出す書類。放棄する人ごとに1通。登記とは別）
         houkiIds: [], houkiCourt: "", houkiKnow: "death", houkiKnowDate: "", houkiReason: "debt", houkiAssets: "",
+        kennin: false,              // 遺言書の検認申立書（家庭裁判所。自筆証書遺言・封印のある遺言書。登記とは別）
+        kenninId: "", kenninCourt: "", kenninHow: "keep", kenninWhere: "", kenninSeal: "no", kenninTel: "", kenninJob: "",
+        izohouki: false,            // 遺贈放棄の通知書（特定遺贈を放棄する人が、遺言執行者・相続人に送る文書。登記とは別）
+        izohoukiId: "", izohoukiTo: "", izohoukiToAddr: "", izohoukiWill: "", izohoukiPart: "all",
         iryubun: false,             // 遺留分侵害額請求の通知書（相手方に送る文書。登記とは別）
         iryubunId: "", iryubunName: "", iryubunAddr: "", iryubunCause: "will", iryubunDetail: "",
         kosekireq: false,           // 戸籍謄本等の郵送請求書（市区町村に送る。登記とは別）
@@ -671,6 +676,7 @@
       function defaultWill() {
         return {
           exists: false, kind: "kosho", date: "令和〇年〇月〇日", keninDate: "令和〇年〇月〇日",
+          deviate: false, deviateChk: { ban: false, heirs: false, legatee: false, exec: false }, deviateReg: "",   // 遺言と異なる遺産分割をする（相続人全員の合意）／確認の印／登記所の回答（"direct"=協議書で直接 "twostep"=遺言どおりの相続登記のあと贈与・交換）
           executor: { enabled: false, via: "designated", name: "", address: "", filing: "heir", noPower: false },
           legatees: []
         };
@@ -681,6 +687,9 @@
         const ex = r.executor && typeof r.executor === "object" ? r.executor : {};
         return {
           exists: !!r.exists,
+          deviate: !!r.deviate,
+          deviateChk: (() => { const c = r.deviateChk && typeof r.deviateChk === "object" ? r.deviateChk : {}; return { ban: !!c.ban, heirs: !!c.heirs, legatee: !!c.legatee, exec: !!c.exec }; })(),
+          deviateReg: r.deviateReg === "direct" || r.deviateReg === "twostep" ? r.deviateReg : "",
           kind: WILL_KINDS[r.kind] ? r.kind : d.kind,
           date: typeof r.date === "string" && r.date ? r.date : d.date,
           keninDate: typeof r.keninDate === "string" && r.keninDate ? r.keninDate : d.keninDate,
@@ -1163,7 +1172,8 @@
           assets: assets || "",   // 相続する財産の説明（預貯金など。任意）
           successors: Object.assign({}, successors || {}),
           shares: Object.assign({}, shares || {}),   // 共有名義の持分（人物id → "1/2" 形式）
-          basis: basis === "sozoku" || basis === "izo" ? basis : ""   // 取得の根拠: ""=法定相続分・遺産分割協議 / sozoku=「相続させる」旨の遺言 / izo=遺贈
+          basis: basis === "sozoku" || basis === "izo" ? basis : "",   // 取得の根拠: ""=法定相続分・遺産分割協議 / sozoku=「相続させる」旨の遺言 / izo=遺贈
+          substId: ""   // 遺言書の文例: この財産を取得する人が、遺言者より先に死亡したときの、次の取得者（人物id。空＝指定しない）
         };
       }
       const successorPatterns = ref([newPattern("パターン1")]);
@@ -2058,7 +2068,9 @@
           iryubun: iryubunApplications.value.length,
           kosekireq: kosekireqApplications.value.length,
           shounin: shouninApplications.value.length,
-          willdraft: docs.value.willDraft ? 1 : 0
+          willdraft: docs.value.willDraft ? 1 : 0,
+          izohouki: izohoukiApplications.value.length,
+          kennin: kenninApplications.value.length
         };
       });
       // 実際に作成する書類（親が選ばれていない子の書類は作成しない）
@@ -2084,7 +2096,9 @@
           iryubun: d.iryubun,
           kosekireq: d.kosekireq,
           shounin: d.shounin,
-          willdraft: d.willDraft
+          willdraft: d.willDraft,
+          izohouki: d.izohouki,
+          kennin: d.kennin
         };
       });
       // 相続パターンを複数作れるか。相続関係説明図は、パターンごと（誰が相続するかの組み合わせごと）に
@@ -2110,17 +2124,36 @@
         if (e.kosekireq) list.push({ id: "kosekireq", label: "戸籍の請求書" });
         if (e.shounin) list.push({ id: "shounin", label: "承認申請書（未分割）" });
         if (e.willdraft) list.push({ id: "willdraft", label: "遺言書の文例・財産目録" });
+        if (e.izohouki) list.push({ id: "izohouki", label: "遺贈放棄の通知書" });
+        if (e.kennin) list.push({ id: "kennin", label: "検認申立書" });
         if (e.ichiranzu) list.push({ id: "ichiranzu", label: "法定相続情報一覧図" });
         if (e.moshidesho) list.push({ id: "moshidesho", label: "申出書・委任状" });
         if (e.kyogisho) list.push({ id: "kyogisho", label: "遺産分割協議書" });
         return list;
       });
       const activeFilingTab = computed(() => filingTabs.value.some((t) => t.id === filingTab.value) ? filingTab.value : (filingTabs.value[0] ? filingTabs.value[0].id : ""));
+      // 申請情報のサブタブを、出す先ごとにまとめる（全部の書類を選ぶと15個になり、3段に折り返して探しにくいため）。
+      // 1段目＝出す先（2つ以上あるときだけ表示）、2段目＝その先に出す書類。filingTab（選んだ書類）の持ち方は変えない。
+      const FILING_GROUPS = [
+        { id: "touki", label: "登記所", tabs: ["office", "toki", "hozon", "shinkoku", "ichiranzu", "moshidesho", "kyogisho"] },
+        { id: "tax", label: "税務署", tabs: ["junkakutei", "bunkatsu", "shounin"] },
+        { id: "court", label: "家庭裁判所", tabs: ["houki", "kennin"] },
+        { id: "other", label: "相手方・市区町村・遺言", tabs: ["iryubun", "izohouki", "kosekireq", "willdraft"] }
+      ];
+      const filingGroups = computed(() => {
+        return FILING_GROUPS.map((g) => ({ id: g.id, label: g.label, tabs: filingTabs.value.filter((t) => g.tabs.includes(t.id)) })).filter((g) => g.tabs.length > 0);
+      });
+      const activeFilingGroup = computed(() => {
+        const g = filingGroups.value.find((x) => x.tabs.some((t) => t.id === activeFilingTab.value));
+        return g ? g.id : (filingGroups.value[0] ? filingGroups.value[0].id : "");
+      });
+      const filingTabsInGroup = computed(() => { const g = filingGroups.value.find((x) => x.id === activeFilingGroup.value); return g ? g.tabs : filingTabs.value; });
+      function selectFilingGroup(id) { const g = filingGroups.value.find((x) => x.id === id); if (g && g.tabs[0]) filingTab.value = g.tabs[0].id; }
       const inputTabs = computed(() => {
         const d = docs.value;
         const list = [{ id: "docs", label: "作成する書類", icon: "doc" }, { id: "family", label: "被相続人・相続人", icon: "person" }];
-        if (d.setsumeizu || d.kyogisho || d.toki || d.haigusha) list.push({ id: "will", label: "遺言" });
-        if (d.kyogisho || d.toki || d.haigusha) list.push({ id: "assets", label: "相続財産" });
+        if (d.willDraft || (will.value.exists && (d.setsumeizu || d.kyogisho || d.toki || d.haigusha))) list.push({ id: "will", label: "遺言" });
+        if (d.kyogisho || d.toki || d.haigusha || d.willDraft) list.push({ id: "assets", label: "相続財産" });
         if (filingTabs.value.length > 0) list.push({ id: "filing", label: "申請情報" });
         return list;
       });
@@ -2131,6 +2164,60 @@
         const list = inputTabs.value, k = list.findIndex((x) => x.id === activeInputTab.value);
         return { index: Math.max(k, 0), total: list.length, prev: k > 0 ? list[k - 1] : null, next: k >= 0 && k < list.length - 1 ? list[k + 1] : null };
       });
+      // 続柄の候補（ホバーで出す）。戸籍の記載どおりに書く
+      const ROLE_CANDIDATES = { spouse: ["妻", "夫"], child: ["長男", "二男", "三男", "四男", "長女", "二女", "三女", "四女", "養子", "養女"], parent: ["父", "母", "養父", "養母"], sibling: ["兄", "弟", "姉", "妹"], sub: ["長男", "二男", "三男", "長女", "二女", "三女", "養子", "養女"] };
+      function roleCandidates(kind) { return ROLE_CANDIDATES[kind] || []; }
+      function openRoleNote() {
+        openPaperNote("続柄の書き方・二重資格", [
+          "**続柄は、戸籍の記載のとおり**に書きます（戸籍の「父母との続柄」の欄。例：長男、二男、長女、養子）。実際の順番ではなく、戸籍の記載です（先に兄が亡くなっていても、「二男」のままです）。",
+          "**二重資格**：同じ人が、複数の資格をもつことがあります（例：被相続人の孫が、養子で、先に亡くなった親の代襲相続人でもある）。この場合、続柄は、**資格ごとに**書きます。欄を2つ作る必要はありません。「被相続人・相続人」タブの最後の「二重資格の確認」で、質問に答えると、2つ目の資格を、ボタンで作れます。",
+          "戸籍で、「養子縁組」の記載があるときは、二重資格を疑います。"
+        ]);
+      }
+      function openCreatorNote() {
+        openPaperNote("作成者について", [
+          "作成者は、**この書類を作る人本人**です。**選べるのは1人だけ**で、別の人にチェックを入れると、いま選んでいる人のチェックが外れます。",
+          "**生きている相続人**だけが選べます（亡くなっている人は、選べません）。",
+          "作成者が相続人のときは、代理人は要りません。作成者が決まっていないときは、代理人（司法書士など）が作成者になります。"
+        ]);
+      }
+      function openDeathEstNote() {
+        openPaperNote("死亡の日が、推定・不詳のとき", [
+          "死亡の発見が遅れたときは、死亡診断書（検案書）・戸籍に、「推定」「頃」「〇日から〇日の間」「年月日不詳」などと書かれることがあります。",
+          "**日付の欄**には、年月だけ（日は「〇」）でも入れられます。",
+          "**登記原因の日付は、戸籍の記載どおり**が原則です（例：「令和8年7月1日から同月10日の間相続」）。この欄に書いた文字が、登記原因に使われます。",
+          "相続人との死亡の先後が分からないときは、その人の死亡欄の「死亡の先後」で選びます。"
+        ]);
+      }
+      function openDualNote() {
+        openPaperNote("二重資格の取扱い（登記実務）", [
+          "孫が、養子と代襲相続人を兼ねるとき（同順位）は、**両方の相続分を合わせて**取得します（昭和26年9月18日民事甲第1881号回答）。",
+          "配偶者が兄弟姉妹も兼ねるときは、**配偶者としての相続分だけ**です（昭和23年8月9日民事甲第2371号回答）。順位の違う資格を兼ねるときは、上の順位の資格だけです。",
+          "法定相続情報一覧図に、資格ごとに2つ書くか、1つにまとめるかは、**通達に定めがなく**、登記所で扱いが分かれるおそれがあります。登記所に、電話で確認してください（手引きの「電話での確認のしかた」）。"
+        ]);
+      }
+      const dualStep = ref(1);
+      watch(activeInputTab, () => { setTimeout(() => window.scrollTo({ top: 0 }), 0); });
+      // 遺言があっても、相続人全員の合意などで、遺言と異なる遺産分割ができる場合（弁護士・税理士の解説。国税庁タックスアンサーNo.4176）
+      const deviateInfo = computed(() => {
+        const w = will.value, on = !!(w.exists && w.deviate);
+        const hasLegatee = (w.legatees || []).length > 0, hasExec = !!w.executor.enabled;
+        const need = [["ban", true], ["heirs", true], ["legatee", hasLegatee], ["exec", hasExec]].filter((x) => x[1]).map((x) => x[0]);
+        const unchecked = need.filter((k) => !w.deviateChk[k]).length;
+        const withWill = successorPatterns.value.filter((pt) => pt.basis === "sozoku" || pt.basis === "izo");
+        const clause = on ? "被相続人は、" + (w.date || "") + "付けの遺言書を残しているが、相続人全員" + (hasLegatee ? "及び受遺者" : "") + "は、その内容を了知したうえで、遺言と異なる、本協議書のとおり、遺産を分割することに合意した。" + (hasExec ? "遺言執行者" + (w.executor.name || "") + "は、この合意に同意した。" : "") : "";
+        return { on, hasLegatee, hasExec, unchecked, withWill, clause };
+      });
+      const kyogishoWillClause = computed(() => (docs.value.kyogisho ? deviateInfo.value.clause : ""));
+      function deviateAllToAgreement() { successorPatterns.value.forEach((pt) => setPatternBasis(pt, "")); }
+      function openDeviateNote() {
+        openPaperNote("遺言と異なる遺産分割ができるとき", [
+          "遺言があっても、次の条件がそろえば、遺言と異なる遺産分割ができます（弁護士・税理士の解説）：①遺言で、遺産分割が禁止されていない（5年以内の禁止がありうる。民法第908条）　②相続人全員が、遺言の内容を知ったうえで、合意している　③相続人以外の受遺者がいれば、その同意（特定遺贈は、遺贈の放棄。包括遺贈は、協議に参加するか、3か月以内に家庭裁判所に放棄を申述）　④遺言執行者がいれば、その同意（実務の扱い）。",
+          "「相続させる」旨の遺言（特定財産承継遺言）は、相続開始の時に取得者に移るとされ（最高裁平成3年4月19日判決）、原則として、異なる協議はできません。実務では、取得した財産を、相続人の間で、贈与・交換したと考えて、有効とされます。",
+          "**登記**：原則は、遺言どおりの相続登記のあとに、贈与・交換の登記（2回）です。実務では、遺言と異なる遺産分割協議書で、直接、相続登記ができる運用もあり、登記所によって、扱いが分かれます。**登記所に、確認してください。**",
+          "**税**：相続人の間の遺言と異なる遺産分割は、遺贈を事実上放棄して、遺産分割をしたものとして扱われ、贈与税はかかりません（国税庁タックスアンサーNo.4176）。相続人以外の受遺者がいるときは、別に、税の問題があるので、税理士に相談してください。"
+        ]);
+      }
       // 「未入力の欄へ」: いま開いているタブの、最初の未入力の必須の欄（薄い赤の欄）へ移る
       const jumpMsg = ref("");
       function jumpMissing() {
@@ -2163,7 +2250,7 @@
       const manageTab = ref("pattern");
       function openManage(tab) { manageTab.value = tab === "ledger" ? "ledger" : "pattern"; manageOpen.value = true; }
       function closeManage() { manageOpen.value = false; }
-      const usesPatterns = computed(() => docs.value.setsumeizu || docs.value.toki || docs.value.kyogisho || docs.value.haigusha);
+      const usesPatterns = computed(() => docs.value.setsumeizu || docs.value.toki || docs.value.kyogisho || docs.value.haigusha || docs.value.willDraft);
 
       // ------------------------------------------------------------
       // 通数（同じ内容を何通印刷するか）
@@ -3287,6 +3374,7 @@
           buildingName: "", unitName: "", hasSiteRight: true, landRightValue: "",
           siteRights: kind === "unit" ? [{ symbol: "1", location: "", lotNo: "", category: "宅地", area: "", right: "所有権", ratio: "" }] : [],
           assetName: "",          // 預貯金・その他（それ以外）の財産の内容
+          bankName: "", bankBranch: "", bankType: "普通預金", bankNo: "",   // 預貯金: 金融機関名・支店名・預金の種類・口座番号（遺言書の財産目録などに出す）
           // その他の財産の種類: stock=株式 / car=自動車 / other=それ以外
           otherKind: kind === "other" ? (otherKind || "other") : "",
           stockIssuer: "", stockCount: "", stockInstitution: "",        // 株式: 銘柄（会社名）・株数・預けている証券会社など
@@ -3298,7 +3386,7 @@
       function fixAsset(pr) {
         if (!pr || typeof pr !== "object") return null;
         if (pr.kind === "other" && !pr.otherKind) pr.otherKind = "other";
-        const d = { stockIssuer: "", stockCount: "", stockInstitution: "", carName: "", carRegNo: "", carVin: "", postal: "" };
+        const d = { stockIssuer: "", stockCount: "", stockInstitution: "", carName: "", carRegNo: "", carVin: "", postal: "", bankName: "", bankBranch: "", bankType: "普通預金", bankNo: "" };
         Object.keys(d).forEach((k) => { if (pr[k] === undefined) pr[k] = d[k]; });
         if (!Array.isArray(pr.coOwners)) pr.coOwners = [];      // すでに共有者として登記されている相続人 [{ id, rank }]
         pr.decReg = Object.assign({ addr: "", name: "", rank: "" }, pr.decReg && typeof pr.decReg === "object" ? pr.decReg : {});
@@ -3387,6 +3475,10 @@
             + ((pr.stockInstitution || "").trim() ? "（" + pr.stockInstitution.trim() + "に預けているもの）" : "");
         }
         if (pr.kind === "car") return "";
+        if (pr.kind === "deposit" && ((pr.bankName || "").trim() || (pr.bankNo || "").trim())) {
+          const bk = ((pr.bankName || "").trim() + (pr.bankBranch ? (pr.bankName ? " " : "") + pr.bankBranch.trim() : "")).trim();
+          return [bk, (pr.bankType || "").trim(), (pr.bankNo || "").trim() ? "口座番号 " + pr.bankNo.trim() : "", (pr.assetName || "").trim()].filter(Boolean).join("　");
+        }
         if (pr.kind === "other" && pr.otherKind === "car") {
           const reg = (pr.carRegNo || "").trim(), vin = (pr.carVin || "").trim();
           const det = [reg ? "登録番号 " + reg : "", vin ? "車台番号 " + vin : ""].filter(Boolean).join("、");
@@ -3428,10 +3520,21 @@
         addProperty(a[0], a[1] || undefined, true);
       }
       // 画面上部に固定されたナビの高さ（財産を追加するボタンを、その下に固定するため）
+      // ブラウザの自動入力（保存済みの氏名・住所の候補）が、被相続人・相続人など、本人以外の入力欄に出ないようにする。
+      // 入力欄は、状況で増減するので、描き直しのたびに、まだ指定のない欄にだけ付ける（値の入力には影響しない）
+      function quietAutofill() {
+        try {
+          const root = document.getElementById("app"); if (!root) return;
+          root.querySelectorAll("input:not([autocomplete]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea:not([autocomplete])").forEach((el) => el.setAttribute("autocomplete", "off"));
+        } catch (e) { /* 無視 */ }
+      }
       function measureNavHeight() {
         const nav = document.querySelector(".nav-bar");
         if (!nav) return;
-        document.documentElement.style.setProperty("--nav-h", nav.offsetHeight + "px");
+        // 幅の狭い画面では、.nav-bar は箱を持たず（display: contents）、入力タブの行だけが固定される。そのときは、その行の高さ
+        let el = nav;
+        try { if (window.getComputedStyle(nav).display === "contents") el = document.querySelector(".nav-bar > .input-tabs"); } catch (e) { /* 無視 */ }
+        document.documentElement.style.setProperty("--nav-h", (el ? el.offsetHeight : 0) + "px");
       }
       // 財産の種類に合うデモだけを選べるようにする（土地を追加したのに、建物のデモが出ないように）
       function assetDemosFor(pr) {
@@ -3795,7 +3898,7 @@
       watch(() => docs.value.willDraft, (v) => { window.__willMaking = !!v; if (window.DemoMarks && window.DemoMarks.refresh) setTimeout(window.DemoMarks.refresh, 50); }, { immediate: true });
       // 遺言の言い回しごとの手続（解説。法律の専門家の確認を受けたものではない）。basis は、このアプリの「取得の根拠」（"sozoku"=「相続させる」旨の遺言／"izo"=遺贈／""=決められない・法定相続分）
       const WILL_PHRASES = [
-        { id: "sozoku", label: "「〇〇（不動産）を〇〇に相続させる」（相続人に）", basis: "sozoku", cause: "相続", apply: "取得する相続人が、単独で申請できます（不動産登記法第63条2項）。遺言執行者が、法定代理人として申請することもできます（令和元年7月1日以後の遺言で、権限を制限する定めがないとき）。", tax: "固定資産税評価額の1000分の4", farm: "農地法第3条の許可は、要りません。ただし、取得したら、農業委員会に届出（農地法第3条の3）が要ります。", note: "法定相続分を超える部分は、登記をしないと、第三者に対抗できません（民法第899条の2）。相続登記の義務（3年以内）の対象です。", ask: "" },
+        { id: "sozoku", label: "「〇〇（不動産）を〇〇に相続させる」（相続人に）", basis: "sozoku", cause: "相続", apply: "取得する相続人が、単独で申請できます（不動産登記法第63条2項）。遺言執行者が、法定代理人として申請することもできます（令和元年7月1日以後の遺言で、権限を制限する定めがないとき）。", tax: "固定資産税評価額の1000分の4", farm: "農地法第3条の許可は、要りません。ただし、取得したら、農業委員会に届出（農地法第3条の3）が要ります。", note: "法定相続分を超える部分は、登記をしないと、第三者に対抗できません（民法第899条の2）。相続登記の義務（3年以内）の対象です。相続人全員の合意などで、遺言と異なる遺産分割をすることもできます（「遺言」タブの「遺言と異なる遺産分割をするとき」）。", ask: "" },
         { id: "izoHeir", label: "「〇〇に遺贈する」（相続人に）", basis: "izo", cause: "遺贈", apply: "令和5年4月1日以後は、受遺者である相続人が、単独で申請できます（不動産登記法第63条3項）。", tax: "固定資産税評価額の1000分の4（相続人に対する遺贈）", farm: "農地法第3条の許可は、要りません（平成24年12月の農地法施行規則の改正。平成24年12月14日民二第3486号通達。登記に許可書の添付は不要）。ただし、取得したら、農業委員会に届出（農地法第3条の3）が要ります。", note: "借地権などは、賃貸人の承諾が要ります（「相続させる」では不要）。相続登記の義務（3年以内）の対象です。", ask: "" },
         { id: "izoOther", label: "「〇〇に遺贈する」（相続人以外に）", basis: "izo", cause: "遺贈", apply: "受遺者と、遺言執行者（いなければ、相続人全員）が、共同で申請します。登記義務者（遺言執行者または相続人）の、登記識別情報（権利証）と印鑑証明書が要ります。", tax: "固定資産税評価額の1000分の20", farm: "農地法の許可が要ります。", note: "遺言執行者がいないと、相続人全員の協力が要ります。家庭裁判所に、遺言執行者の選任を請求できます。受遺者に、登記の義務はありません。", ask: "" },
         { id: "houkatsu", label: "「全財産（または、その〇分の〇）を〇〇に遺贈する」（包括遺贈）", basis: "izo", cause: "遺贈", apply: "包括受遺者は、相続人と同じ権利義務をもち（民法第990条）、遺産分割協議に加わります。登記は、遺贈の登記です（受遺者が相続人なら単独、相続人以外なら共同）。", tax: "相続人なら1000分の4、相続人以外なら1000分の20", farm: "包括遺贈は、許可は要らず、農業委員会に届出が要ります。相続人以外への特定遺贈とは、取扱いが違います。", note: "割合の遺贈は、共有の登記になり、あとで遺産分割が要ります。包括受遺者が放棄するときは、3か月以内に、家庭裁判所に申述します。", ask: "" },
@@ -3820,6 +3923,18 @@
       ];
       const willGoalSel = ref("");
       const willGoalInfo = computed(() => WILL_GOALS.find((x) => x.id === willGoalSel.value) || null);
+      // 遺言書の文を入れて、言い回しから、どの手続になるか調べる（逆引き）。文全体の意味の判断ではなく、言い回しの拾い出し
+      const WILL_TEXT_RULES = [
+        ["sozoku", /相続させ/], ["izoHeir", /遺贈/], ["izoOther", /遺贈/], ["houkatsu", /(全財産|一切の財産|遺産の全部|全部の財産|財産の.{0,6}分の.{0,6}).{0,20}遺贈|包括/],
+        ["ratio", /(遺産|財産)の.{0,6}(分の|割).{0,20}相続させ/], ["vague", /(与え|渡[すし]|譲|ゆず|やる|やり|差し上げ|あげ)/], ["manage", /(管理させ|任せ|託)/],
+        ["substitute", /(先に|より前に|以前に).{0,6}死亡|死亡した(とき|場合)/], ["other", /その他.{0,6}(一切|すべて|全て)の財産/], ["seisan", /(売却|換価)/], ["ban", /分割.{0,10}(禁止|してはならない)/]
+      ];
+      const willTextInput = ref("");
+      const willTextMatches = computed(() => {
+        const t = willTextInput.value || "";
+        if (!t.trim()) return [];
+        return WILL_TEXT_RULES.filter((r) => r[1].test(t)).map((r) => WILL_PHRASES.find((x) => x.id === r[0])).filter(Boolean);
+      });
       const willPhraseSel = ref("");
       const willPhraseInfo = computed(() => WILL_PHRASES.find((x) => x.id === willPhraseSel.value) || null);
       function applyWillPhrase() {
@@ -3840,7 +3955,10 @@
           const pt = patternFor(pr), acq = acquirersOf(pt);
           let desc;
           if (isRealEstate(pr)) { estates.push({ no: estates.length + 1, lines: propertyLines(pr) }); desc = "別紙財産目録の不動産 " + estates.length + " "; }
-          else { others.push(pr.assetName || "（財産の名称）"); desc = (pr.assetName || "（財産の名称）") + "（別紙財産目録に記載）"; }
+          else {
+            const line = assetKindLabel(pr) + "　" + (assetSummary(pr) || "（内容を、「相続財産」タブで入力）");
+            others.push(line); desc = "別紙財産目録2の（" + others.length + "）の" + assetKindLabel(pr);
+          }
           if (acq.length === 0) { warnings.push(desc + "の取得者が決まっていません（「相続財産」タブで、取得者を選んでください）。"); return; }
           const izo = patternBasis(pt) === "izo" || acq.some(isLegatee);
           const verb = izo ? "遺贈する" : "相続させる";
@@ -3850,7 +3968,10 @@
             if (acq.some((a) => !pt.shares[a.id])) warnings.push(desc + "は共有になりますが、持分が入力されていない人がいます。");
             to = acq.map((a) => who(a) + "に" + (pt.shares[a.id] ? pt.shares[a.id].replace("/", "分の").split("分の").reverse().join("分の") : "〇分の〇")).join("、") + "の割合で";
           }
-          clauses.push("遺言者は、" + desc + "を、" + to + (acq.length > 1 ? "、" : "に、") + verb + "。");
+          let clause = "遺言者は、" + desc + "を、" + to + (acq.length > 1 ? "、" : "に、") + verb + "。";
+          const sub = pt.substId ? all.find((p) => String(p.id) === String(pt.substId)) : null;
+          if (sub) clause += "ただし、" + (acq.length > 1 ? "上記の取得者のいずれかが" : who(acq[0]) + "が") + "遺言者より先に死亡したとき（同時に死亡したときを含む。）は、" + (acq.length > 1 ? "その者が取得するとした持分を" : desc + "を") + "、" + who(sub) + "に" + (isLegatee(sub) ? "遺贈する" : "相続させる") + "。";
+          clauses.push(clause);
           acq.forEach((a) => gain(a, desc + (acq.length > 1 ? "（共有）" : "")));
         });
         const restP = d.willDraftRest ? all.find((p) => String(p.id) === String(d.willDraftRest)) : null;
@@ -3867,7 +3988,29 @@
           return { id: u.id, name: u.name || "（氏名未入力）", role: role(u), frac: frac ? frac.d + "分の" + frac.n : "", noGain: !byPerson[u.id] };
         });
         const sibOnly = units.length > 0 && units.every((u) => siblings.value.some((x) => x.id === u.id || (x.substitutes || []).some((y) => y.id === u.id)) || (hasSp && sp && u.id === sp.id));
-        return { testator: dc.name || "（遺言者の氏名）", addr: dc.lastAddr || "", clauses, estates, others, byPerson: Object.values(byPerson), warnings, ryubun, sibNote: sibOnly && units.some((u) => siblings.value.some((x) => x.id === u.id)), note: d.willDraftNote || "" };
+        const heirsMemo = units.map((u) => ({ id: u.id, role: role(u), name: u.name || "（氏名未入力）", birth: u.birth || "" }));
+        return { testator: dc.name || "（遺言者の氏名）", addr: dc.lastAddr || "", heirsMemo, clauses, estates, others, byPerson: Object.values(byPerson), warnings, ryubun, sibNote: sibOnly && units.some((u) => siblings.value.some((x) => x.id === u.id)), note: d.willDraftNote || "" };
+      });
+      // 遺贈放棄の通知書（特定遺贈。民法第986条1項: 受遺者は、遺言者の死亡後、いつでも、遺贈の放棄ができる。遺言執行者または相続人に対する意思表示）
+      const izohoukiApplications = computed(() => {
+        if (!docs.value.izohouki) return [];
+        const d = docs.value, h = willDraftPeople.value.find((u) => String(u.id) === String(d.izohoukiId));
+        const p = h && (estateUnits().concat(will.value.legatees || [])).find((u) => String(u.id) === String(d.izohoukiId));
+        if (!p) return [];
+        return [{ key: "izohouki", name: p.name || "", addr: p.addr || "", to: d.izohoukiTo || "", toAddr: d.izohoukiToAddr || "", will: d.izohoukiWill || "", part: d.izohoukiPart, decName: deceased.value.name || "", death: deceased.value.deathText || deceased.value.death || "", willDate: will.value.date || "" }];
+      });
+      // 遺言書の検認申立書（家庭裁判所。遺言書の保管者・遺言書を発見した相続人が、遺言者の最後の住所地の家庭裁判所へ。遺言書1通につき収入印紙800円）
+      const kenninApplications = computed(() => {
+        if (!docs.value.kennin) return [];
+        const d = docs.value, dc = deceased.value, units = estateUnits();
+        const h = units.find((u) => String(u.id) === String(d.kenninId));
+        if (!h) return [];
+        return [{
+          key: "kennin", court: d.kenninCourt || "", name: h.name || "", kana: applicantInfo(h).kana || "", addr: h.addr || "", birth: h.birth || "", tel: d.kenninTel || registration.value.contact || "", job: d.kenninJob || "",
+          role: Ledger.plainRole ? Ledger.plainRole(h.role) : (h.role || ""), how: d.kenninHow, where: d.kenninWhere || "", seal: d.kenninSeal,
+          decName: dc.name || "", decAddr: dc.lastAddr || "", decHonseki: dc.honseki || "", death: dc.deathText || dc.death || "",
+          parties: units.map((u) => ({ id: u.id, name: u.name || "", addr: u.addr || "", role: Ledger.plainRole ? Ledger.plainRole(u.role) : (u.role || ""), birth: u.birth || "" })), n: units.length
+        }];
       });
       const decRegApplications = computed(() => {
         if (!docs.value.toki || !docs.value.decReg) return [];
@@ -4387,7 +4530,7 @@
         const legacyToki = !!(data.registration && data.registration.enabled);
         docs.value = Object.assign({
           ichiranzu: true, moshidesho: true, ininjo: false, setsumeizu: true, kyogisho: false,
-          toki: legacyToki, toukiIninjo: false, haigusha: false, haigushaCombine: true, jusho: false, decReg: false, hozon: false, shinkoku: false, junkakutei: false, willDraft: false, willDraftRest: "", willDraftSubst: false, willDraftExec: "", willDraftNote: "", kyogishoDualNote: true, bunkatsu: false, bunkatsuReason: "", bunkatsuDetail: "", bunkatsuHaigusha: false, bunkatsuShoki: false, bunkatsuJigyo: false, bunkatsuKyuJigyo: false, shounin: false, shouninIds: [], shouninOffice: "", shouninFiled: "", shouninReason: "", shouninHaigusha: false, shouninShoki: false, shouninSanrin: false, shouninKyuJigyo: false, houki: false, houkiIds: [], houkiCourt: "", houkiKnow: "death", houkiKnowDate: "", houkiReason: "debt", houkiAssets: "", iryubun: false, iryubunId: "", iryubunName: "", iryubunAddr: "", iryubunCause: "will", iryubunDetail: "", kosekireq: false, kosekiId: "", kosekiCity: "", kosekiHead: "", kosekiKo: true, kosekiJo: false, kosekiKai: false, kosekiCopies: "各1通", setsumeizuCopies: 1, kyogishoCopies: 1
+          toki: legacyToki, toukiIninjo: false, haigusha: false, haigushaCombine: true, jusho: false, decReg: false, hozon: false, shinkoku: false, junkakutei: false, willDraft: false, willDraftRest: "", willDraftSubst: false, willDraftExec: "", willDraftNote: "", kyogishoDualNote: true, bunkatsu: false, bunkatsuReason: "", bunkatsuDetail: "", bunkatsuHaigusha: false, bunkatsuShoki: false, bunkatsuJigyo: false, bunkatsuKyuJigyo: false, shounin: false, shouninIds: [], shouninOffice: "", shouninFiled: "", shouninReason: "", shouninHaigusha: false, shouninShoki: false, shouninSanrin: false, shouninKyuJigyo: false, houki: false, houkiIds: [], houkiCourt: "", houkiKnow: "death", houkiKnowDate: "", houkiReason: "debt", houkiAssets: "", kennin: false, kenninId: "", kenninCourt: "", kenninHow: "keep", kenninWhere: "", kenninSeal: "no", kenninTel: "", kenninJob: "", izohouki: false, izohoukiId: "", izohoukiTo: "", izohoukiToAddr: "", izohoukiWill: "", izohoukiPart: "all", iryubun: false, iryubunId: "", iryubunName: "", iryubunAddr: "", iryubunCause: "will", iryubunDetail: "", kosekireq: false, kosekiId: "", kosekiCity: "", kosekiHead: "", kosekiKo: true, kosekiJo: false, kosekiKai: false, kosekiCopies: "各1通", setsumeizuCopies: 1, kyogishoCopies: 1
         }, data.docs);
         agreement.value = Object.assign({ date: "", otherAssets: "", futureHeirId: "", isDraft: false }, data.agreement);
         if (Array.isArray(data.successorPatterns) && data.successorPatterns.length > 0) {
@@ -4438,7 +4581,7 @@
       function docAvailable(type) {
         const e = docEnabled.value;
         return !!({ ichiranzu: e.ichiranzu, moshidesho: e.moshidesho, ininjo: e.ininjo, setsumeizu: e.setsumeizu,
-          kyogisho: e.kyogisho, touki: e.toki, toukiIninjo: e.toukiIninjo, haigusha: e.haigusha, jusho: e.jusho, decreg: e.decReg, hozon: e.hozon, shinkoku: e.shinkoku, junkakutei: e.junkakutei, bunkatsu: e.bunkatsu, houki: e.houki, iryubun: e.iryubun, kosekireq: e.kosekireq, shounin: e.shounin, willdraft: e.willdraft })[type];
+          kyogisho: e.kyogisho, touki: e.toki, toukiIninjo: e.toukiIninjo, haigusha: e.haigusha, jusho: e.jusho, decreg: e.decReg, hozon: e.hozon, shinkoku: e.shinkoku, junkakutei: e.junkakutei, bunkatsu: e.bunkatsu, houki: e.houki, iryubun: e.iryubun, kosekireq: e.kosekireq, shounin: e.shounin, willdraft: e.willdraft, izohouki: e.izohouki, kennin: e.kennin })[type];
       }
       function stashActiveCase() {
         const cur = cases.value.find((c) => c.id === activeCaseId.value);
@@ -5100,10 +5243,10 @@
 
       // 「被相続人名義の不動産がある」のチェックを外したら、申出先の登記所の種別から「不動産の所在地」を外す
       watch(() => filing.value.hasRealEstate, (v) => { if (!v && filing.value.officeBasis === "realEstate") filing.value.officeBasis = "applicantAddress"; });
-      onUpdated(() => { if (currentView.value === "preview") fitDocPapers(); if (DemoMarks) DemoMarks.refresh(); });
+      onUpdated(() => { if (currentView.value === "preview") fitDocPapers(); if (DemoMarks) DemoMarks.refresh(); measureNavHeight(); quietAutofill(); });
       onMounted(() => {
         installTipListeners();
-        measureNavHeight();
+        measureNavHeight(); quietAutofill();
         window.addEventListener("resize", measureNavHeight);
         if (typeof ResizeObserver !== "undefined") { const nb = document.querySelector(".nav-bar"); if (nb) new ResizeObserver(measureNavHeight).observe(nb); }
         loadSample(0);
@@ -5123,7 +5266,7 @@
 
       return {
         GUIDE_GROUPS, marksOn, marksDemo, toggleMarks, paperNote, openPaperNote, openPaperNoteTip, closePaperNote, guide, guideHtml, helpHtml, aboutSections, helpCats, helpThemes, helpThemeCur, helpLeaf, helpCat, helpTheme, helpItem, onHelpCatChange, onHelpThemeChange, currentFullState, removeSpouse, hosekiAlerts, openTipKey,
-        stepNav, goStep, jumpMissing, jumpMsg, missingList, checkAllMissing, goMissing, executorInfo, openGuide, decRegInfo, decRegMessage, decRegSummary, decRegApplications, hozonApplications, shinkokuApplications, junkakuteiApplications, bunkatsuApplications, houkiApplications, houkiCandidates, iryubunApplications, kosekireqApplications, shouninApplications, docStatusList, existingDocStatus, willDraftModel, willDraftPeople, WILL_PHRASES, WILL_GOALS, willGoalSel, willGoalInfo, willPhraseSel, willPhraseInfo, applyWillPhrase, isHozon, setHozon, hozonModeOf, decApplicantOptions, DEC_ADDR_CAUSES, haigushaApps, haigushaGroups, haigushaBuildings, HAIGUSHA_CAUSES, haigushaInfoOf, spouseRightTermText, singleHeirNote, minorProcedures, specialAgentDraft, copyText, moshideRealEstateLines, repRoleOptions, legalWarnings, tokiPrep, tokiChecklist, toggleChecklist, setApplicantField, applicantInfo,
+        stepNav, goStep, deviateInfo, kyogishoWillClause, deviateAllToAgreement, openDeviateNote, roleCandidates, openRoleNote, openCreatorNote, openDeathEstNote, openDualNote, dualStep, jumpMissing, jumpMsg, missingList, checkAllMissing, goMissing, executorInfo, openGuide, decRegInfo, decRegMessage, decRegSummary, decRegApplications, hozonApplications, shinkokuApplications, junkakuteiApplications, bunkatsuApplications, houkiApplications, houkiCandidates, iryubunApplications, kosekireqApplications, shouninApplications, izohoukiApplications, kenninApplications, docStatusList, existingDocStatus, willDraftModel, willDraftPeople, WILL_PHRASES, WILL_GOALS, willGoalSel, willGoalInfo, willPhraseSel, willPhraseInfo, willTextInput, willTextMatches, applyWillPhrase, isHozon, setHozon, hozonModeOf, decApplicantOptions, DEC_ADDR_CAUSES, haigushaApps, haigushaGroups, haigushaBuildings, HAIGUSHA_CAUSES, haigushaInfoOf, spouseRightTermText, singleHeirNote, minorProcedures, specialAgentDraft, copyText, moshideRealEstateLines, repRoleOptions, legalWarnings, tokiPrep, tokiChecklist, toggleChecklist, setApplicantField, applicantInfo,
         ledger, ledgerView, ledgerCauses, ledgerAddHistory, ledgerRemoveHistory, ledgerAddEvent, ledgerRemoveEvent,
         ledgerUnify, ledgerApplyAddress, ledgerSyncApplicant, ledgerMerge, ledgerNotSame, assessedLabel, propertyValue, valueIsShareBasis, ninCalc, syncAuthorized, depreciationRate,
         dualCapacity, dualView, dualMerge, dualScreen, dualPids, dualDropSibling, dualDropLower, heirOverview, goHeir, kyogishoDualNote, setDualScreen, dualPick, dualChoices, dualFix, dualSplit, dualToggleShow, dualResetShow, relationView,
@@ -5139,7 +5282,7 @@
         will, WILL_KINDS, willKindOptions, spouseCanHaveRight, willNeedsKenin, addLegatee, removeLegatee, setPatternBasis, willPatterns, willWarnings, isLegatee, patternBasis, tokiChecklistTitle, nonHeirFraction,
         addMother, removeMother, motherLabel, onIllegitimateChange,
         tip, tipDef, deadApi, demoMode, notice, closeNotice, spouseIsHeir, toggleDead, deathDateEntered, checkHeirStatus, deathJudge, deathJudgeText, deathBadge, substitutesWanted, parseJa, compareJa, checkJaDate, tipsOpen, openTips, closeTips, tipList, tipGenres, onTipEnter, onTipLeave, closeTip,
-        docs, agreement, docEnabled, kyogishoAdvice, multiPattern, needShares, fitDocPapers, isCompactDead, pickDemo, clampCopies, printCopies, linkedCase, toggleCaseFromPerson, caseAddOpen, openCaseAdd, closeCaseAdd, caseCandidates, requestAddCase, chooseCaseToAdd, addCaseBlank, openHelp, closeHelp, tabHelp, currentHelp, tabHelpShort, loadNotice, SAVE_VERSION, inputTab, inputTabs, activeInputTab, filingTab, filingTabs, activeFilingTab, activeTabTitle, manageOpen, manageTab, openManage, closeManage,
+        docs, agreement, docEnabled, kyogishoAdvice, multiPattern, needShares, fitDocPapers, isCompactDead, pickDemo, clampCopies, printCopies, linkedCase, toggleCaseFromPerson, caseAddOpen, openCaseAdd, closeCaseAdd, caseCandidates, requestAddCase, chooseCaseToAdd, addCaseBlank, openHelp, closeHelp, tabHelp, currentHelp, tabHelpShort, loadNotice, SAVE_VERSION, inputTab, inputTabs, activeInputTab, filingTab, filingTabs, activeFilingTab, filingGroups, activeFilingGroup, filingTabsInGroup, selectFilingGroup, activeTabTitle, manageOpen, manageTab, openManage, closeManage,
         assetDemos: AssetDemos, applyAssetDemo, isRealEstate, assetKindLabel, assetSummary, assetDemosFor, parseShare, shareInterpret, prefRegions, prefOf, setPref, muniOf, muniGroups, setMunicipality, onPostalInput, prefPriority, filingOfficeAddress, kyoKindWord, copyDateToAll, docCounts, canFillLegal, fillLegalShares, usesPatterns, onPurposeRealEstateChange,
         patternLabel, zen, acquirerText, kyogishoGroups, kyogishoNos, kyogishoSigners,
         futureHeirName, propertyLines, applicantList, joinNames, allocationRows,

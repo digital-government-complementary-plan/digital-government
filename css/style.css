@@ -1143,9 +1143,11 @@ label.chk.dead-check { padding: 3px 10px 3px 8px; font-size: 12px; background: v
 .haigusha-picker .reg-note { margin: 4px 0; }
 
 /* 入力欄の色分け（デモの書き換え忘れを防ぐ）。目立ちすぎないよう、ごく薄い色と、左端の細い線だけ */
-.view-input .fm-demo { background-image: linear-gradient(rgba(245, 158, 11, .10), rgba(245, 158, 11, .10)); box-shadow: inset 3px 0 0 rgba(245, 158, 11, .55); }
-.view-input .fm-edited { background-image: linear-gradient(rgba(34, 197, 94, .09), rgba(34, 197, 94, .09)); box-shadow: inset 3px 0 0 rgba(34, 197, 94, .5); }
-.view-input .fm-empty { background-image: linear-gradient(rgba(239, 68, 68, .10), rgba(239, 68, 68, .10)); box-shadow: inset 3px 0 0 rgba(239, 68, 68, .6); }
+/* 入力欄の色分け: 未入力（必須）＝エラー色（赤）、デモのまま＝警告色（黄）。書き換え済みは、色なし */
+.view-input .fm-demo { outline: 2px solid #f59e0b; outline-offset: -1px; background-image: linear-gradient(rgba(245, 158, 11, .16), rgba(245, 158, 11, .16)); }
+.view-input .fm-empty { outline: 2px solid #ef4444; outline-offset: -1px; background-image: linear-gradient(rgba(239, 68, 68, .16), rgba(239, 68, 68, .16)); }
+[data-theme="dark"] .view-input .fm-demo { outline-color: #fbbf24; background-image: linear-gradient(rgba(251, 191, 36, .28), rgba(251, 191, 36, .28)); }
+[data-theme="dark"] .view-input .fm-empty { outline-color: #f87171; background-image: linear-gradient(rgba(248, 113, 113, .30), rgba(248, 113, 113, .30)); }
 .mark-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: -4px 0 10px; font-size: 12px; color: var(--text-secondary); }
 .fm-chip { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid transparent; }
 .fm-chip-demo { background: rgba(245, 158, 11, .14); border-color: rgba(245, 158, 11, .5); }
@@ -1179,3 +1181,139 @@ label.chk.spouse-right-check input:disabled + span { opacity: 0.5; }
 /* 入力タブの見出しの、未入力の必須の数（色分けと同じ数え方） */
 .input-tabs .nav-tab[data-missing]::after { content: attr(data-missing); display: inline-block; min-width: 16px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; line-height: 16px; text-align: center; vertical-align: middle; }
 .step-center { text-align: center; }
+
+/* モーダルの右上の閉じるボタン */
+.modal-box { position: relative; }
+.modal-close { position: absolute; top: 8px; right: 10px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); font-size: 20px; line-height: 1; cursor: pointer; }
+.modal-close:hover { background: var(--bg-hover, rgba(127, 127, 127, .18)); color: var(--text-primary); }
+/* 続柄の候補（ホバー・フォーカスで出す） */
+.paren-input { position: relative; }
+.paren-input .paren-cands { display: none; position: absolute; left: 0; top: 100%; z-index: 20; flex-wrap: wrap; gap: 4px; max-width: 280px; padding: 6px; background: var(--bg-card); border: 1px solid var(--border-color-strong); border-radius: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.paren-input:hover .paren-cands, .paren-input:focus-within .paren-cands { display: flex; }
+.paren-cands button { padding: 3px 10px; border: 1px solid var(--border-color-strong); border-radius: 14px; background: transparent; color: var(--text-primary); font-size: 13px; cursor: pointer; }
+.paren-cands button:hover { background: rgba(127, 127, 127, .2); }
+/* 二重資格の確認の目次 */
+.dual-toc { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+.dual-toc button { padding: 4px 12px; border: 1px solid var(--border-color-strong); border-radius: 14px; background: transparent; color: var(--text-primary); font-size: 13px; cursor: pointer; }
+.dual-toc button.active { background: var(--primary, #3b82f6); border-color: var(--primary, #3b82f6); color: #fff; }
+.dual-q { padding: 8px 0; border-top: 1px solid var(--border-color-strong); }
+.dual-q-text { font-weight: 600; margin-bottom: 4px; }
+
+/* 更新履歴 */
+.app-revised-link { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; }
+.changelog-modal { max-width: 640px; max-height: 80vh; overflow-y: auto; }
+.changelog-entry { margin: 8px 0; }
+.changelog-entry > summary { cursor: pointer; line-height: 1.6; }
+.changelog-group { margin: 6px 0 6px 12px; }
+.changelog-label { font-weight: 700; font-size: 13px; color: var(--text-secondary); }
+.changelog-group ul, .changelog-entry > ul { margin: 2px 0 2px 18px; padding: 0; font-size: 13px; line-height: 1.7; }
+.changelog-verify { margin: 8px 0 4px 12px; padding: 8px 10px; border-left: 3px solid #f59e0b; font-size: 13px; line-height: 1.7; }
+
+/* ============================================================
+   画面の整理（令和8年11月28日。実際のブラウザ〔幅1280px・390px〕で見て直した分）
+   ============================================================ */
+/* 用紙の外で .doc-note などを使うと、calc(… * var(--doc-scale)) が無効になり、文字が 16px・余白 0 になっていた */
+:root { --doc-scale: 1; }
+.view-input .doc-note { font-size: 13px; line-height: 1.75; margin-bottom: 8px; }
+.view-input .heir-overview table, .view-input .heir-overview th, .view-input .heir-overview td { font-size: 13px; }
+.view-input .heir-overview th, .view-input .heir-overview td { padding: 3px 14px 3px 0; text-align: left; vertical-align: top; }
+.view-input .heir-overview th { color: var(--text-secondary); font-weight: 700; border-bottom: 1px solid var(--border-color); }
+.view-input .dual-q-text, .view-input .toolbar .radio-label { font-size: 13px; }
+
+/* 長い文のチェック欄は折り返す（チェックは、先頭の行の横に置く。短い欄は従来どおり1行）。丸い印の欄（死亡・配偶者居住権）は1行のまま */
+label.chk:not(.dead-check):not(.spouse-right-check) { white-space: normal !important; align-items: flex-start !important; max-width: 100%; }
+label.chk:not(.dead-check):not(.spouse-right-check) > input[type="checkbox"] { margin-top: 1px !important; }
+input, select, textarea { max-width: 100%; }
+
+/* 申請情報タブ: 出す先（登記所・税務署・家庭裁判所…）の1段目 */
+.filing-groups { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.filing-group { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 13px; font-weight: 700; font-family: inherit; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-color-strong); border-radius: 999px; cursor: pointer; }
+.filing-group:hover { background: var(--accent-bg-hover); color: var(--accent-text); }
+.filing-group.active { color: #fff; background: var(--accent); border-color: var(--accent); }
+.filing-group .fg-count { min-width: 18px; padding: 0 5px; font-size: 12px; line-height: 17px; text-align: center; border-radius: 9px; background: rgba(127, 127, 127, .22); }
+.filing-group.active .fg-count { background: rgba(255, 255, 255, .28); }
+
+/* ---- 幅の狭い画面（スマートフォン）---- */
+@media (max-width: 720px) {
+  /* 上部の固定は、入力タブの行だけにする（被相続人・書類の選択まで固定すると、画面の2割が埋まる）。選択の2行は、上へスクロールすれば出る */
+  .nav-bar { display: contents; }
+  .nav-bar > .nav-row.case-row { max-width: 900px; margin: 0 auto 8px; padding: 6px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; }
+  .nav-bar > .nav-row.case-row + .nav-row.case-row { margin-top: -4px; }
+  .nav-bar > .input-tabs { position: sticky; top: 0; z-index: 50; max-width: 900px; margin: 0 auto 12px; padding: 5px 6px 0; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 10px; box-shadow: var(--shadow-view); }
+  /* 出生と死亡など、日付を2つ並べた行は縦に積む（元号・年・月・日は、1行のまま） */
+  .form-row { flex-wrap: wrap; }
+  .form-row .form-group { flex: 1 1 150px; min-width: 0; }
+  .form-row .form-group:has(.era-date) { flex-basis: 100%; }
+  .era-date .ed-row .di-num { min-width: 0; }
+  /* 人物カードの見出し（続柄・氏名・死亡・印）は、入りきらなければ折り返す */
+  .person-item-header { align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+  .person-item-info { flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+  .person-item-badges { flex-wrap: wrap; }
+  .person-item-info label.chk.dead-check, .person-item-info label.chk.spouse-right-check { margin-left: 0; }
+  /* 触りやすさ: 小さい操作部品の高さを、指で押せる大きさにする */
+  label.chk, .mark-toggle, .note-q, .tips-mark.qmark, .doc-note a, .guide-bar a { min-height: 28px; }
+  .mark-toggle { padding: 4px 2px; }
+  .note-q { width: 28px; height: 28px; }
+  .tips-mark.qmark { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; }
+  .btn-danger { min-height: 30px; }
+  .logo-sub { font-size: 12px; letter-spacing: .3em; }
+  .filing-group { padding: 7px 14px; }
+  .sub-tab { padding: 8px 12px 7px; }
+}
+.badge { font-size: 12px; }
+.view-input select:not(.nav-select) { min-height: 30px; }
+@media (max-width: 720px) {
+  /* 入力タブの行は、折り返さず、横にスクロールする（4つ並ぶと2段になり、固定の高さが倍になる） */
+  .nav-bar > .input-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .nav-bar > .input-tabs::-webkit-scrollbar { display: none; }
+  .nav-bar > .input-tabs .nav-tab { flex: 0 0 auto; padding: 8px 10px; }
+  .input-tabs .nav-tab[data-missing]::after { margin-left: 4px; }
+  /* 表は、列が細くならないよう、横にスクロールさせる */
+  .view-input table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .view-input table th, .view-input table td { min-width: 6.5em; }
+  .view-input .heir-overview table th, .view-input .heir-overview table td { min-width: 0; }
+}
+/* 「前へ／次へ」の帯: 中央の「未入力の欄へ」「全タブの抜けを確認」は、ボタンの中で折り返さない */
+.step-center .btn-sm { white-space: nowrap; }
+@media (max-width: 720px) {
+  /* スマホでは、前へ・次への2つを上の段に並べ、進み具合と補助ボタンを下の段にまとめる */
+  .step-nav { flex-wrap: wrap; gap: 8px; }
+  .step-nav > .btn { flex: 1 1 0; max-width: none; min-width: 0; }
+  .step-nav > .step-center { order: 3; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; }
+  .step-nav > .step-center .doc-note { flex: 1 1 100%; text-align: left; }
+  .step-nav-gap { display: none; }
+}
+/* 中央のボタンが、細くなって文字がはみ出さないよう、横に並べて折り返す箱にする */
+.step-center { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; min-width: 0; }
+.step-center > .btn, .step-center > .step-count { flex: none; }
+.step-center > .doc-note { flex: 1 1 100%; text-align: left; }
+@media (max-width: 720px) { .step-nav > .btn { padding-left: 10px; padding-right: 10px; font-size: 12.5px; } }
+.step-center .btn-sm { padding-left: 12px; padding-right: 12px; }
+
+/* ============================================================
+   印刷（令和8年11月28日）: 用紙（.paper＝794×1123px＝A4）を、ちょうど1ページに収める
+   以前は @page の指定がなく、ブラウザの既定の余白と、印刷でも残っていたヘッダー（約22px）のため、
+   用紙が1ページに収まらず、1ページ目が白紙になることがあった（余白「なし」で印刷したとき）。
+   ============================================================ */
+@page { size: A4; margin: 0; }
+@media print {
+  html, body { margin: 0 !important; padding: 0 !important; }
+  .app-header, .seo-about, .app-footer { display: none !important; }
+  .container { max-width: none; margin: 0; padding: 0; }
+  /* 高さを固定するのは、図（SVG）の用紙だけ。HTMLの書類（.doc-paper）は、内容に応じて複数ページになる */
+  .paper:not(.doc-paper) { height: 1122px; }
+  .paper { margin: 0; }
+}
+/* 画面に「印刷されません」と出る注意は、印刷にも出さない（上の .doc-warn には、まれに no-print が付いていないものがあるため） */
+@media print { .doc-warn { display: none !important; } }
+/* 印刷では、図（法定相続情報一覧図・相続関係説明図）の文字と線を黒にする（画面は、灰青の配色のまま）。
+   灰青（住所・出生などの #64748b）は、白黒のレーザープリンタで薄く出て、窓口で読みにくいため。元に戻すときは、この1つの規則を消す */
+@media print {
+  .paper svg text { fill: #000 !important; }
+  .paper svg [stroke]:not([stroke="none"]) { stroke: #000 !important; }
+}
+/* 小さいボタン（削除など）は、2行に折れない（スマホ幅で「削／除」と縦に割れていた） */
+.btn-danger, .btn-sm { white-space: nowrap; flex: none; }
+/* 閉じている折りたたみの箱（二重資格の確認・相続人の一覧など）は、見出しの下の余白と線をなくす */
+details.section:not([open]) > summary.section-title { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+details.section:not([open]) { padding-bottom: 12px; }
