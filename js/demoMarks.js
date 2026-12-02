@@ -5,6 +5,8 @@
 // 画面の部品（Vue）は、この色の判断には関わらない。入力画面（.view-input）の中の入力欄の値を、
 // デモを読み込んだ直後の値（基準）と比べて、欄のclassに fm-demo / fm-edited / fm-empty を付けるだけ。
 // 基準は、デモを読み込むたびに取り直す。保存ファイルの読込み・新しい被相続人の追加では、基準を持たず、「未入力（必須）」だけを示す。
+// デモをベースにして入力しているときは、デモの値が全部入っているので、「未入力（必須）」の赤は、最後の入力タブを開いているときだけ出す（途中のタブでは出さない）。
+// 基準を持たないとき（保存ファイルの読込み・新しい被相続人）は、これまでどおり、どのタブでも出す。
 (function (root) {
   "use strict";
   const NS = (root.AppModules = root.AppModules || {});
@@ -14,6 +16,15 @@
   const CLASSES = ["fm-demo", "fm-edited", "fm-empty"];
   const state = { demo: false, on: true, timer: 0 };
 
+  // いま開いている入力タブが、最後のタブか（タブの並びの最後）
+  function onLastTab() {
+    const tabs = Array.from(root.document.querySelectorAll(".input-tabs .nav-tab[data-tab]"));
+    if (tabs.length === 0) return true;
+    const last = tabs[tabs.length - 1];
+    return last.classList.contains("active");
+  }
+  // 「未入力（必須）」の赤を、いま出すか。デモをベースにしているときは、最後のタブだけ
+  function showEmptyNow() { return !state.demo || onLastTab(); }
   function fields() {
     return Array.from(root.document.querySelectorAll(SEL)).filter((el) => SKIP_TYPES.indexOf(el.type) < 0 && !el.closest(".toolbar, [data-nomark]"));
   }
@@ -52,7 +63,7 @@
       }
       if (state.demo && el.__fmBase === undefined) el.__fmBase = v;   // 後から出てきた欄は、そのときの値を基準にする
       let cls = "";
-      if (v === "") { if (requiredLike(el)) cls = "fm-empty"; }
+      if (v === "") { if (requiredLike(el) && showEmptyNow()) cls = "fm-empty"; }
       else if (state.demo) cls = el.__fmBase === v ? "fm-demo" : "fm-edited";
       apply(el, cls);
     });
@@ -72,7 +83,7 @@
     const tabs = root.document.querySelectorAll(".input-tabs .nav-tab[data-tab]");
     tabs.forEach((t) => {
       const panel = root.document.querySelector('.view-input [data-tab="' + t.getAttribute("data-tab") + '"]');
-      const n = state.on && panel ? panel.querySelectorAll(".fm-empty").length : 0;
+      const n = state.on && panel && showEmptyNow() ? missingIn(panel).length : 0;
       if (n > 0) t.setAttribute("data-missing", String(n)); else t.removeAttribute("data-missing");
     });
   }
@@ -90,6 +101,6 @@
   if (root.document) {
     ["input", "change", "click"].forEach((ev) => root.document.addEventListener(ev, schedule, true));
   }
-  NS.DemoMarks = { snapshot, refresh, setOn, state, missingIn };
+  NS.DemoMarks = { snapshot, refresh, setOn, state, missingIn, onLastTab, showEmptyNow };
   root.DemoMarks = NS.DemoMarks;
 })(typeof window !== "undefined" ? window : globalThis);

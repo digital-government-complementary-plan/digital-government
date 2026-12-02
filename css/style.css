@@ -1317,3 +1317,101 @@ input, select, textarea { max-width: 100%; }
 /* 閉じている折りたたみの箱（二重資格の確認・相続人の一覧など）は、見出しの下の余白と線をなくす */
 details.section:not([open]) > summary.section-title { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
 details.section:not([open]) { padding-bottom: 12px; }
+
+/* 「？」の隣の、文字つきの小さなボタン（相続放棄の添付書類など） */
+.note-q.note-q-wide { width: auto; min-width: 24px; padding: 0 10px; border-radius: 12px; margin-left: 6px; font-size: 12px; font-weight: 600; }
+@media (max-width: 720px) { .note-q.note-q-wide { width: auto; height: 28px; } }
+
+/* 「作成する書類」: 登記申請書とは別に作れる書類の見出し */
+.doc-others-title { margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+
+/* ---- 一画面完結（広い画面）----
+   スクロールを減らすため、広い画面では、幅を広げ、入力欄を2列に並べ、上部の選択を1行にまとめる。
+   幅の狭い画面（スマートフォン）は、上の @media (max-width: 720px) のまま（1列） */
+@media (min-width: 1100px) {
+  .container, .top-bar, .nav-bar, .app-header, .app-footer, .seo-about { max-width: 1120px; }
+  .view { padding: 14px 22px 16px; }
+  .view-input .view-title { margin-bottom: 8px; }
+  /* 上部: 被相続人・相続パターンと、書類の選択を、同じ行に並べる。入力タブは、次の行 */
+  .nav-bar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
+  .nav-bar > .nav-row.case-row { flex: 0 1 auto; border-bottom: none; padding-bottom: 2px; }
+  .nav-bar > .nav-row.input-tabs { flex: 1 0 100%; }
+  /* 被相続人・相続人: 枠を2列に流し込む（枠の途中では、列を分けない） */
+  div[data-tab="family"] { column-count: 2; column-gap: 18px; }
+  div[data-tab="family"] > .section { break-inside: avoid; margin-bottom: 12px; }
+  /* 作成する書類: 左に、登記の書類までの主な書類、右に、そのほかの書類 */
+  .doc-tree { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .doc-tree > .doc-col { min-width: 0; }
+  .doc-tree > .doc-col > .doc-others-title { margin-top: 0; padding-top: 0; border-top: none; }
+  /* 見出し・色分け・デモ（被相続人・相続人のタブ）を、1行にまとめる */
+  .view-input { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 14px; align-items: center; }
+  .view-input > * { grid-column: 1 / -1; }
+  .view-input > .view-title { grid-column: 1; }
+  .view-input > .mark-legend { grid-column: 2; margin: 0 0 8px; }
+  .view-input > .demo-toolbar { grid-column: 3; margin: 0 0 8px; }
+  .view-input > .demo-toolbar .btn { padding: 6px 16px; }
+}
+.badge { white-space: nowrap; }
+
+/* 申請情報の中の、項目の小さなタブ（登記申請書・申出書など、長い書類を項目に分ける） */
+.item-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; }
+.item-tab { padding: 4px 14px; font-size: 13px; font-weight: 600; font-family: inherit; color: var(--text-secondary); background: var(--bg-card); border: 1.5px solid var(--border-color-strong); border-radius: 999px; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.item-tab:hover { background: var(--accent-bg-hover); color: var(--accent-text); border-color: var(--accent); }
+.item-tab.active { color: #fff; background: var(--accent); border-color: var(--accent); }
+.item-tab:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+@media (max-width: 720px) { .item-tab { padding: 6px 12px; } }
+/* 申請人（取得者）のカードは、広い画面では、2列に並べる */
+@media (min-width: 1100px) {
+  .applicant-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; align-items: start; }
+  .applicant-grid > .section-title { grid-column: 1 / -1; }
+}
+
+/* ---- 枠線をはっきりさせる（視認性）----
+   これまでの枠線は、薄い灰色で、白い背景と区別しにくかった。枠線の色を一段濃くし、太さも1.5pxにする。
+   ライトモード: 枠線 #94a3b8（白との差 約2.6倍）→ 強い枠線 #64748b（約4.8倍）。ダークモードは、その逆に、明るくする。
+   用紙（.paper・一覧図のSVG）は、印刷される紙面なので、変えない（固定の色を使っている） */
+:root { --border-color: #94a3b8; --border-color-strong: #64748b; }
+[data-theme="dark"] { --border-color: #64748b; --border-color-strong: #94a3b8; }
+.section { border-width: 1.5px; border-color: var(--border-color-strong); }
+.person-item, .reg-card { border-width: 1.5px; }
+.form-group input, .form-group select, .form-group textarea, select, .view-input input[type="text"], .view-input textarea { border-width: 1.5px; }
+.sub-tabs { border-bottom-color: var(--border-color-strong); }
+.doc-tree-child { border-left-width: 3px; border-left-color: var(--border-color-strong); }
+.view-input .view-title { border-bottom-color: var(--border-color-strong); }
+.step-nav { border-top-color: var(--border-color-strong); }
+/* 2列にしたとき、人物の行（氏名・死亡・札）が、狭くなっても、枠からはみ出さず、折り返す */
+@media (min-width: 1100px) {
+  div[data-tab="family"] .person-item-header, div[data-tab="family"] .person-item-info, div[data-tab="family"] .person-item-badges { flex-wrap: wrap; row-gap: 4px; }
+}
+
+
+/* ------------------------------------------------------------
+   スマートフォン幅など、紙（794px）が表示の枠より広いとき（令和8年11月30日）
+   紙を枠の幅に縮めて、全体を見せる（倍率 --paper-fit は、JavaScript が枠の幅から計算する）。
+   「実寸で読む」（.paper-fit-btn）を押すと .fit-width が外れ、実寸のまま横にスクロールする。
+   印刷は、いつも倍率1。
+   ------------------------------------------------------------ */
+.preview-container.fit-width .paper { zoom: var(--paper-fit, 1); }
+@media print { .preview-container .paper { zoom: 1 !important; } }
+
+/* ------------------------------------------------------------
+   スマートフォン幅の仕上げ（令和8年12月1日）
+   ・人物カード（配偶者・子・兄弟姉妹・親）: 1行目＝続柄と氏名、2行目＝死亡・札・削除。
+     これまで、死亡のチェックと削除ボタンが、別々の行になっていた（子が3人で約100pxの無駄）
+   ・「相続人の一覧と法定相続分」の表: 氏名や日付が、文字の途中で折り返されていた（「法務花／子」）。折り返さず、枠に収める
+   ------------------------------------------------------------ */
+@media (max-width: 720px) {
+  div[data-tab="family"] .person-item-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  div[data-tab="family"] .person-item-header > .person-item-info { display: contents; }
+  div[data-tab="family"] .person-item-header .person-item-name-input { flex: 1 1 70%; width: auto; min-width: 0; }
+  div[data-tab="family"] .person-item-header .person-item-role { flex: 0 0 auto; }
+  div[data-tab="family"] .person-item-header > .btn-danger { margin-left: auto; }
+  .heir-overview .data-table th, .heir-overview .data-table td { white-space: nowrap; padding: 4px 5px; font-size: 12px; }
+}
+
+/* 贈与・交換の登記申請書の入力欄（令和8年12月1日） */
+.zoyo-row { border: 1px solid var(--border, #cbd5e1); border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: var(--bg-card, #fff); }
+.zoyo-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.zoyo-row .zoyo-check { display: flex; align-items: center; gap: 6px; font-weight: normal; margin: 3px 0; }
+.zoyo-row .zoyo-check input[type="checkbox"] { width: auto; flex: 0 0 auto; margin: 0; }
+.zoyo-applicant { margin-top: 4px; }
