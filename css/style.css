@@ -11,15 +11,23 @@
    ============================================================ */
 
 :root {
-  --bg-page: #f1f5f9;
+  /* 面の重なり（上ほど外側）: ページ(--bg-page) ＞ 大きな面(--bg-card) ＞ 区画(--bg-section) ＞ 1件分(--bg-item) ＞ 入力欄(--bg-input)
+     ライトモードは「ページと区画に色をつけ、大きな面と1件分は白」、ダークモードは「内側ほど明るく、入力欄だけ一段暗く」。
+     枠線も、入れ物の外側ほど薄く、入力欄がいちばん濃い（--border-color ＜ --border-color-strong ＜ --border-input） */
+  --bg-page: #e0e7f1;
   --bg-card: #ffffff;
-  --bg-section: #fafbfc;
-  --border-color: #cbd5e1;
-  --border-color-strong: #94a3b8;
+  --bg-section: #e8eff9;
+  --bg-item: #ffffff;
+  --bg-input: #ffffff;
+  --bg-th: #d6e2f3;
+  --bg-zebra: #f2f6fc;
+  --border-color: #7f90a9;
+  --border-color-strong: #56667f;
+  --border-input: #3d4a60;
   --text-primary: #1e293b;
   --text-secondary: #475569;
-  --text-muted: #64748b;
-  --text-faint: #94a3b8;
+  --text-muted: #5b6a80;
+  --text-faint: #75849b;
 
   --accent: #2563eb;
   --accent-text: #2563eb;      /* 文字に使う強調色（ダークモードでは、明るい色にする） */
@@ -59,20 +67,25 @@
 }
 
 [data-theme="dark"] {
-  --bg-page: #0f172a;
-  --bg-card: #1e2536;
-  --bg-section: #1a2233;
-  --border-color: #475569;
-  --border-color-strong: #64748b;
+  --bg-page: #080d18;
+  --bg-card: #121a2b;
+  --bg-section: #1b2640;
+  --bg-item: #26365a;
+  --bg-input: #0a1020;
+  --bg-th: #2f4270;
+  --bg-zebra: #1f2d4a;
+  --border-color: #5f7191;
+  --border-color-strong: #8ea1c4;
+  --border-input: #b4c3de;
   --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-faint: #64748b;
+  --text-secondary: #d3dcea;
+  --text-muted: #a3b2c8;
+  --text-faint: #8091ab;
 
   --accent: #3b82f6;
   --accent-text: #93c5fd;
   --accent-hover: #60a5fa;
-  --accent-bg-hover: #1e2b45;
+  --accent-bg-hover: #324b7c;
   --success: #34d399;
   --success-hover: #6ee7b7;
   --danger: #f87171;
@@ -1066,8 +1079,8 @@ label.chk.dead-check { padding: 3px 10px 3px 8px; font-size: 12px; background: v
 /* ============================================================
    令和8年11月17日: ロゴ・アイコンのボタン・タブの枠線・「？」と管理のモーダル
    ============================================================ */
-:root { --logo-a: #1d4ed8; --logo-b: #7c3aed; --tab-bg: #e6edf7; }
-[data-theme="dark"] { --logo-a: #7cb2ff; --logo-b: #c4b5fd; --tab-bg: #1c2638; }
+:root { --logo-a: #1d4ed8; --logo-b: #7c3aed; --tab-bg: #d6e2f3; }
+[data-theme="dark"] { --logo-a: #7cb2ff; --logo-b: #c4b5fd; --tab-bg: #25365a; }
 
 /* ロゴ（タイトル）。やや縦長の明朝体に、青から紫のグラデーション */
 .app-header { padding: 8px 2px 2px; gap: 10px 18px; }
@@ -1108,15 +1121,14 @@ label.chk.dead-check { padding: 3px 10px 3px 8px; font-size: 12px; background: v
 /* 入力欄のタブ: 枠線のあるタブ。いま開いているタブは、白地で上に色の線 */
 .input-tabs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 3px; margin: 4px -6px -6px; padding: 4px 10px 0; border-top: none; border-bottom: 2px solid var(--border-color-strong); border-radius: 0 0 9px 9px; }
 .input-tabs .nav-tab {
-  flex: 0 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; position: relative; margin-bottom: -2px; padding: 8px 18px 7px;
+  flex: 0 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; position: relative; margin-bottom: -2px; box-sizing: border-box; height: 35px; padding: 0 18px;
   font-size: 13px; font-weight: 700; color: var(--text-secondary); background: var(--tab-bg);
   border: 1px solid var(--border-color-strong); border-bottom: none; border-radius: 9px 9px 0 0;
 }
 .input-tabs .nav-tab:hover { background: var(--accent-bg-hover); color: var(--accent-text); }
-.input-tabs .nav-tab.active { z-index: 1; padding-top: 6px; color: var(--accent-text); background: var(--bg-card); border-top: 3px solid var(--accent); border-bottom: 2px solid var(--bg-card); box-shadow: 0 -2px 6px rgba(15, 23, 42, .06); }
-.input-tabs .nav-tab.icon-tab { padding: 6px 18px 5px; }
-.input-tabs .nav-tab.icon-tab.active { padding-top: 4px; }
-.tab-ico { display: block; }
+.input-tabs .nav-tab.active { z-index: 1; height: 37px; color: var(--accent-text); background: var(--bg-card); border-top: 3px solid var(--accent); border-bottom: 2px solid var(--bg-card); box-shadow: 0 -2px 6px rgba(15, 23, 42, .06); }
+/* タブの高さは、文字のタブもアイコンのタブも同じ。違うのは、いま開いているタブだけ（上に2px高い） */
+.tab-ico { display: block; flex: 0 0 auto; width: 21px; height: 21px; } /* 全体の svg { width:100%; height:100% } に負けない（タブの高さを固定したので、明示が要る） */
 .sub-tabs { display: flex; flex-wrap: wrap; gap: 3px; margin: 0 0 14px; border-bottom: 2px solid var(--border-color-strong); }
 .sub-tab { margin-bottom: -2px; padding: 7px 16px 6px; font-size: 13px; font-weight: 700; font-family: inherit; color: var(--text-secondary); background: var(--tab-bg); border: 1px solid var(--border-color-strong); border-bottom: none; border-radius: 8px 8px 0 0; cursor: pointer; }
 .sub-tab:hover { background: var(--accent-bg-hover); color: var(--accent-text); }
@@ -1266,7 +1278,8 @@ input, select, textarea { max-width: 100%; }
   /* 入力タブの行は、折り返さず、横にスクロールする（4つ並ぶと2段になり、固定の高さが倍になる） */
   .nav-bar > .input-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .nav-bar > .input-tabs::-webkit-scrollbar { display: none; }
-  .nav-bar > .input-tabs .nav-tab { flex: 0 0 auto; padding: 8px 10px; }
+  .nav-bar > .input-tabs .nav-tab { flex: 0 0 auto; height: 36px; padding: 0 10px; }
+  .nav-bar > .input-tabs .nav-tab.active { height: 38px; }
   .input-tabs .nav-tab[data-missing]::after { margin-left: 4px; }
   /* 表は、列が細くならないよう、横にスクロールさせる */
   .view-input table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -1366,19 +1379,155 @@ details.section:not([open]) { padding-bottom: 12px; }
   .applicant-grid > .section-title { grid-column: 1 / -1; }
 }
 
-/* ---- 枠線をはっきりさせる（視認性）----
-   これまでの枠線は、薄い灰色で、白い背景と区別しにくかった。枠線の色を一段濃くし、太さも1.5pxにする。
-   ライトモード: 枠線 #94a3b8（白との差 約2.6倍）→ 強い枠線 #64748b（約4.8倍）。ダークモードは、その逆に、明るくする。
+/* ---- 枠線と背景の階層（視認性。令和8年12月3日に作り直し）----
+   問題: 枠線を「1.5px」にしていたが、画面の倍率が100%の環境では、1pxに丸められ、太くなっていなかった。
+        区画・1件分・入力欄が、ほぼ同じ色（白と、ごく薄い灰色）で、枠線だけが頼りだった。
+   直し方: ①枠線は、2px（整数）にする ②面を、ページ ＞ 大きな面 ＞ 区画 ＞ 1件分 ＞ 入力欄 の順に、色を使い分ける
+        （変数は、冒頭の :root と [data-theme="dark"]。ライトは、区画だけ色つき・1件分と入力欄は白。ダークは、内側ほど明るく、入力欄だけ暗く）
+        ③入力欄は、いちばん濃い枠線＋内側の影（へこんで見える）。選んだとき・触れたときは、青の枠＋外側の輪
    用紙（.paper・一覧図のSVG）は、印刷される紙面なので、変えない（固定の色を使っている） */
-:root { --border-color: #94a3b8; --border-color-strong: #64748b; }
-[data-theme="dark"] { --border-color: #64748b; --border-color-strong: #94a3b8; }
-.section { border-width: 1.5px; border-color: var(--border-color-strong); }
-.person-item, .reg-card { border-width: 1.5px; }
-.form-group input, .form-group select, .form-group textarea, select, .view-input input[type="text"], .view-input textarea { border-width: 1.5px; }
-.sub-tabs { border-bottom-color: var(--border-color-strong); }
-.doc-tree-child { border-left-width: 3px; border-left-color: var(--border-color-strong); }
-.view-input .view-title { border-bottom-color: var(--border-color-strong); }
-.step-nav { border-top-color: var(--border-color-strong); }
+.view { border: 2px solid var(--border-color); }
+.view-input .view-title { border-bottom: 2px solid var(--border-color-strong); }
+.step-nav { border-top: 2px solid var(--border-color-strong); }
+
+/* 区画（被相続人・配偶者・財産の一覧など） */
+.section { border: 2px solid var(--border-color-strong); border-radius: 10px; background: var(--bg-section); }
+.blocked-section { border-style: dashed; }
+
+/* 区画の中の1件分（人物・財産・申請人・作成者などのカード）と、財産を追加するバー */
+.person-item, .reg-card, .prop-addbar { background: var(--bg-item); border: 2px solid var(--border-color-strong); border-radius: 8px; }
+.person-item:hover, .person-item.expanded { border-color: var(--accent); background: var(--accent-bg-hover); }
+.person-item.expanded { box-shadow: 0 0 0 3px rgba(37, 99, 235, .22); }
+[data-theme="dark"] .person-item.expanded { box-shadow: 0 0 0 3px rgba(96, 165, 250, .30); }
+
+/* 入力欄（文字・数字・選択・複数行）。チェック・ラジオ・ファイル・色・範囲は、ブラウザ標準のまま */
+.view-input input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+.view-input select, .view-input textarea,
+.form-group input:not([type="checkbox"]):not([type="radio"]), .form-group select, .form-group textarea,
+.nav-bar select, .modal-box input:not([type="checkbox"]):not([type="radio"]), .modal-box select, .modal-box textarea,
+.person-item-name-input, .nav-select, .ed-era, .office-picker select, .office-picker .op-free {
+  background-color: var(--bg-input); color: var(--text-primary);
+  border: 1px solid var(--field-bd, var(--border-input)); border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--field-bd, var(--border-input)), inset 0 1px 3px rgba(15, 23, 42, .16);
+}
+[data-theme="dark"] .view-input input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+[data-theme="dark"] .view-input select, [data-theme="dark"] .view-input textarea,
+[data-theme="dark"] .form-group input:not([type="checkbox"]):not([type="radio"]), [data-theme="dark"] .form-group select, [data-theme="dark"] .form-group textarea,
+[data-theme="dark"] .nav-bar select, [data-theme="dark"] .modal-box input:not([type="checkbox"]):not([type="radio"]), [data-theme="dark"] .modal-box select, [data-theme="dark"] .modal-box textarea,
+[data-theme="dark"] .person-item-name-input, [data-theme="dark"] .nav-select, [data-theme="dark"] .ed-era, [data-theme="dark"] .office-picker select, [data-theme="dark"] .office-picker .op-free {
+  box-shadow: 0 0 0 1px var(--field-bd, var(--border-input)), inset 0 2px 4px rgba(0, 0, 0, .55);
+}
+.view-input input:not([type="checkbox"]):not([type="radio"]):hover, .view-input select:hover, .view-input textarea:hover,
+.nav-bar select:hover, .modal-box input:hover, .modal-box select:hover, .modal-box textarea:hover { --field-bd: var(--accent); }
+.view-input input:not([type="checkbox"]):not([type="radio"]):focus, .view-input select:focus, .view-input textarea:focus,
+.nav-bar select:focus, .modal-box input:focus, .modal-box select:focus, .modal-box textarea:focus {
+  --field-bd: var(--accent); outline: none; box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px rgba(37, 99, 235, .35);
+}
+[data-theme="dark"] .view-input input:not([type="checkbox"]):not([type="radio"]):focus, [data-theme="dark"] .view-input select:focus, [data-theme="dark"] .view-input textarea:focus,
+[data-theme="dark"] .nav-bar select:focus, [data-theme="dark"] .modal-box input:focus, [data-theme="dark"] .modal-box select:focus, [data-theme="dark"] .modal-box textarea:focus {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px rgba(96, 165, 250, .45);
+}
+.view-input input:disabled, .view-input select:disabled, .view-input textarea:disabled { background-color: var(--bg-section); border-style: dashed; box-shadow: none; opacity: .75; }
+
+/* 入力欄の色分け（デモのまま＝黄、未入力＝赤）: 2pxの枠線そのものを、その色にする（これまでの外側の輪＋濃い枠線の二重線は、うるさいので、やめる）。
+   薄く重ねる色（background-image）は、そのまま。枠線の色は、変数 --field-bd で渡す（入力欄の枠線の規則のほうが強いので、色だけ変数で） */
+.view-input .fm-demo { --field-bd: #d97706; outline: none; }
+.view-input .fm-empty { --field-bd: #dc2626; outline: none; }
+[data-theme="dark"] .view-input .fm-demo { --field-bd: #fbbf24; outline: none; }
+[data-theme="dark"] .view-input .fm-empty { --field-bd: #f87171; outline: none; }
+
+/* チェック欄・ラジオ: ブラウザ標準は、ライトモードで、細い灰色の枠（背景に埋もれる）。2pxの濃い枠にし、チェックは、青地に白いしるし。
+   既存の規則に、border: none や !important があるので（label.chk など）、枠線は !important で、色だけ変数 --chk-bd で切り替える。
+   大きさは15px（label.chk は、既存の17px）。余白は、既存のまま（行の高さを変えない） */
+.view-input input[type="checkbox"], .view-input input[type="radio"],
+.modal-box input[type="checkbox"], .modal-box input[type="radio"],
+.nav-bar input[type="checkbox"], .nav-bar input[type="radio"],
+.view-input label.chk > input[type="checkbox"], .modal-box label.chk > input[type="checkbox"], .nav-bar label.chk > input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; flex: 0 0 auto;
+  width: 15px; height: 15px; padding: 0; vertical-align: -2px;
+  background-color: var(--bg-input);
+  border: 2px solid var(--chk-bd, var(--border-input)) !important;
+  background-repeat: no-repeat; background-position: center; background-size: 100% 100%;
+  cursor: pointer; transition: background-color .12s, border-color .12s;
+}
+.view-input input[type="checkbox"], .modal-box input[type="checkbox"], .nav-bar input[type="checkbox"] { border-radius: 4px; }
+.view-input input[type="radio"], .modal-box input[type="radio"], .nav-bar input[type="radio"] { border-radius: 50%; }
+.view-input input[type="checkbox"]:hover, .view-input input[type="radio"]:hover,
+.modal-box input[type="checkbox"]:hover, .modal-box input[type="radio"]:hover,
+.nav-bar input[type="checkbox"]:hover, .nav-bar input[type="radio"]:hover { --chk-bd: var(--accent); }
+.view-input input[type="checkbox"]:checked, .view-input input[type="radio"]:checked,
+.modal-box input[type="checkbox"]:checked, .modal-box input[type="radio"]:checked,
+.nav-bar input[type="checkbox"]:checked, .nav-bar input[type="radio"]:checked { --chk-bd: var(--accent); }
+.view-input input[type="checkbox"]:checked, .modal-box input[type="checkbox"]:checked, .nav-bar input[type="checkbox"]:checked {
+  background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.4l3 3 6.4-6.8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.view-input input[type="radio"]:checked, .modal-box input[type="radio"]:checked, .nav-bar input[type="radio"]:checked {
+  background-image: radial-gradient(circle, var(--accent) 0 38%, transparent 42%);
+}
+.view-input input[type="checkbox"]:focus-visible, .view-input input[type="radio"]:focus-visible,
+.modal-box input[type="checkbox"]:focus-visible, .modal-box input[type="radio"]:focus-visible { outline: 3px solid var(--accent-hover); outline-offset: 2px; }
+.view-input input[type="checkbox"]:disabled, .view-input input[type="radio"]:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ボタン（枠だけのボタン・小さな丸いボタン）。1pxの細い線では、背景に埋もれるので、2pxに */
+.btn-outline, .manage-btn, .note-q, .tips-mark { border-width: 2px; }
+.btn-outline, .manage-btn { background: var(--bg-card); }
+.btn-outline:hover, .manage-btn:hover { background: var(--accent-bg-hover); }
+
+/* タブ（上部の大きなタブ・申請情報の中の小さなタブ・項目のタブ）。開いているタブは、面と同じ色でつなぐ */
+.input-tabs, .sub-tabs { border-bottom-color: var(--border-color-strong); }
+.input-tabs .nav-tab:not(.active), .sub-tab:not(.active) { border-color: var(--border-color-strong); background: var(--tab-bg); }
+.item-tab { border-width: 2px; background: var(--bg-item); }
+.item-tab:not(.active) { border-color: var(--border-color-strong); }
+
+/* 上部のナビ（被相続人・相続パターン・タブ）。広い画面では .nav-bar 全体が1つの箱。幅の狭い画面（.nav-bar が display: contents になる）では、行ごとの箱 */
+.nav-bar { border: 2px solid var(--border-color-strong); }
+.case-row { border-bottom-color: var(--border-color); }
+@media (max-width: 720px) {
+  .nav-bar { border: none; }
+  .nav-bar > .nav-row.case-row, .nav-bar > .input-tabs { border: 2px solid var(--border-color-strong); }
+}
+
+/* 各タブの説明の帯（「？」つき）: 左に太い線を引いて、本体の面と見分ける */
+.tab-guide.guide-bar { background: var(--bg-section); border: 2px solid var(--border-color); border-left: 6px solid var(--accent); border-radius: 8px; }
+
+/* 表（相続人の一覧・振り分けの確認など）: 見出しに色、1行おきに色、行と列の区切りの線 */
+.view-input table { border-collapse: collapse; }
+.view-input table th { background: var(--bg-th); color: var(--text-primary); border: 1px solid var(--border-color-strong); }
+.view-input table td { border: 1px solid var(--border-color); }
+.view-input table tbody tr:nth-child(even) td { background: var(--bg-zebra); }
+
+/* 1件分の中の区切り（開閉できるカードの見出しの下・下端の線） */
+.prop-open > .prop-head { border-bottom: 2px dashed var(--border-color); background: var(--bg-section); }
+.prop-foot { border-top: 2px dashed var(--border-color); }
+
+/* 作る書類の階層（チェックの入れ子）の左の線 */
+.doc-tree-child { border-left: 3px solid var(--border-color-strong); }
+
+/* 入力画面の下の「未入力の必須の欄：申請情報（1件）」などのリンク: ダークモードで、既定の濃い青のまま読めなかった */
+.view-input a:not(.btn), .step-nav a:not(.btn), .doc-note a { color: var(--accent-text); }
+
+/* 画面の一番下の「このプログラムについて」 */
+.seo-about { border: 2px solid var(--border-color-strong); background: var(--bg-card); }
+
+/* 枠線が1px→2pxになった分、内側の余白を1px減らして、外側の大きさを、これまでと同じにする（一画面完結のため） */
+.section { padding: 13px; }
+.person-item { padding: 9px; }
+.reg-card:not(.prop-card) { padding: 9px 11px; }
+.prop-card { padding: 0; }
+.prop-addbar { padding: 5px 9px; }
+.tab-guide.guide-bar { padding: 6px 12px 6px 10px; }
+.nav-bar { padding: 5px; }
+@media (max-width: 720px) { .nav-bar { padding: 0; } }
+@media (min-width: 1100px) { .view { padding: 12px 20px 14px; } }
+
+/* 窓（モーダル）: 背景が暗くなるので、窓の枠を、はっきり */
+.modal-box { border: 2px solid var(--border-color-strong); }
+
+/* 注意・補足の小さな箱（手引きの中） */
+.help-flow, .tips-body { background: var(--bg-section); border: 2px solid var(--border-color); }
+.tips-pick { border-width: 2px; background: var(--bg-item); }
+
 /* 2列にしたとき、人物の行（氏名・死亡・札）が、狭くなっても、枠からはみ出さず、折り返す */
 @media (min-width: 1100px) {
   div[data-tab="family"] .person-item-header, div[data-tab="family"] .person-item-info, div[data-tab="family"] .person-item-badges { flex-wrap: wrap; row-gap: 4px; }
@@ -1415,3 +1564,15 @@ details.section:not([open]) { padding-bottom: 12px; }
 .zoyo-row .zoyo-check { display: flex; align-items: center; gap: 6px; font-weight: normal; margin: 3px 0; }
 .zoyo-row .zoyo-check input[type="checkbox"] { width: auto; flex: 0 0 auto; margin: 0; }
 .zoyo-applicant { margin-top: 4px; }
+
+/* ---- 「作成する書類」: そのほかの書類を、出す先ごとに分類（Ver.5.20）----
+   登記所／家庭裁判所／税務署／相手方・市区町村／遺言を作る人向け の5つ。枠線（fieldset）の上に見出し（legend）を載せる形にして、見出しの行を増やさず、縦の量を抑える。
+   ラベルには、名前だけを出し、使う場面の補足は、小さく淡い色（.doc-hint）にした。提出先は、見出しに出るので、ラベルからは外した */
+.doc-group { min-width: 0; margin: 8px 0 0; padding: 0 8px 5px; background: var(--bg-item); border: 2px solid var(--border-color-strong); border-radius: 8px; }
+.doc-others-title + .doc-group { margin-top: 8px; }
+.doc-group > legend { padding: 0 9px; margin-left: 2px; font-size: 12px; line-height: 1.35; font-weight: 700; color: var(--accent-text); background: var(--bg-section); border: 2px solid var(--border-color-strong); border-radius: 999px; }
+.doc-group-n { margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+.doc-group .checkbox-group { margin-top: 4px; }
+.doc-group > .checkbox-group:first-of-type { margin-top: 5px; }
+.doc-hint { margin-left: 4px; font-size: 11px; color: var(--text-muted); }
+.view-input .copies-input { padding: 5px 6px; }  /* 通数の入力欄: 枠線を作者側で決めた分（標準の2px→1px＋影）、上下の余白で、高さ27pxを保つ */
