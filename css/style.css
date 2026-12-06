@@ -1576,3 +1576,24 @@ details.section:not([open]) { padding-bottom: 12px; }
 .doc-group > .checkbox-group:first-of-type { margin-top: 5px; }
 .doc-hint { margin-left: 4px; font-size: 11px; color: var(--text-muted); }
 .view-input .copies-input { padding: 5px 6px; }  /* 通数の入力欄: 枠線を作者側で決めた分（標準の2px→1px＋影）、上下の余白で、高さ27pxを保つ */
+
+/* ---- 「作成する書類」をすっきりさせる（Ver.5.21）----
+   ・書類名からカッコ内の説明を外し、「？」のモーダルに移した（注意書きの「作成する書類の説明」）。入力欄は、そのまま残す
+   ・左の列は、目的別に2つの枠（法定相続情報一覧図を取る／相続登記をする）。申出書は、一覧図の入れ子をやめて、並べた
+     （一覧図を作らないときは、申出書・委任状は、選べない＝薄く表示）
+   ・チェックを入れたときの入力欄（.doc-form）は、枠を重ねず、左の線と薄い地色だけ */
+.doc-main-title { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+.doc-col .doc-main-title + .doc-group { margin-top: 8px; }
+.doc-off label { color: var(--text-muted); cursor: not-allowed; }
+.doc-sub { margin: 2px 0 4px 22px; }
+.doc-sub.copies-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.doc-sub.copies-row .copies-note { margin-left: 4px; color: var(--text-muted); }
+.doc-sub .checkbox-group { margin-top: 3px; }
+.doc-form { margin: 4px 0 8px 22px; padding: 8px 10px; background: var(--bg-section); border-left: 4px solid var(--accent); border-radius: 6px; font-size: 12px; }
+.doc-form .form-group { margin-bottom: 8px; }
+.doc-form .form-group > label { font-size: 12px; }
+.doc-group .qmark { margin-left: 6px; vertical-align: middle; }
+.doc-form textarea, .doc-form select, .doc-form input[type="text"] { width: 100%; }
+.seisei-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; }
+.seisei-row .seisei-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.doc-form .seisei-row input.seisei-rank { flex: 0 0 auto; width: 5em; text-align: center; }

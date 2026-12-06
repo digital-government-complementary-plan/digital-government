@@ -90,19 +90,19 @@
     <!-- 書類の表示（入力欄へは「← 入力欄に戻る」ボタン、またはブラウザの戻るボタン） -->
     <div class="nav-row case-row">
       <button v-if="currentView === 'preview'" class="btn btn-primary back-input-btn" @click="backToInput">← 入力欄に戻る</button>
-      <label class="sel-label">書類を表示
-        <select class="nav-select nav-select-wide" :value="currentView === 'input' ? 'input' : docType" @change="goTo($event.target.value)">
+      <label class="sel-label">
+        <select class="nav-select nav-select-wide" :value="currentView === 'input' ? 'input' : docType" @change="goTo($event.target.value)" aria-label="作った書類を選んで表示">
           <option value="input">{{ currentView === 'input' ? '（作った書類を選んで表示）' : '入力欄に戻る' }}</option>
           <option v-if="docEnabled.ichiranzu" value="ichiranzu">法定相続情報一覧図</option>
-          <option v-if="docEnabled.moshidesho" value="moshidesho">　└ 申出書</option>
-          <option v-if="docEnabled.ininjo" value="ininjo">　└ 委任状</option>
+          <option v-if="docEnabled.moshidesho" value="moshidesho">申出書</option>
+          <option v-if="docEnabled.ininjo" value="ininjo">委任状</option>
           <option v-if="docEnabled.setsumeizu" value="setsumeizu">相続関係説明図</option>
           <option v-if="docEnabled.kyogisho" value="kyogisho">遺産分割協議書</option>
           <option v-if="docEnabled.toki" value="touki">登記申請書</option>
-          <option v-if="docEnabled.toukiIninjo" value="toukiIninjo">　└ 委任状（登記申請）</option>
+          <option v-if="docEnabled.toukiIninjo" value="toukiIninjo">委任状（登記申請）</option>
           <option v-if="docEnabled.haigusha" value="haigusha">配偶者居住権設定の登記申請書</option>
-<option v-if="docEnabled.jusho" value="jusho">　└ 住所変更（更正）登記申請書</option>
-          <option v-if="docEnabled.hozon" value="hozon">　└ 所有権保存登記申請書（表題登記だけの建物）</option>
+<option v-if="docEnabled.jusho" value="jusho">住所変更（更正）登記申請書</option>
+          <option v-if="docEnabled.hozon" value="hozon">所有権保存登記申請書（表題登記だけの建物）</option>
           <option v-if="docEnabled.shinkoku" value="shinkoku">相続人申出書（相続人申告登記）</option>
             <option v-if="docEnabled.junkakutei" value="junkakutei">準確定申告の付表（税務署）</option>
             <option v-if="docEnabled.bunkatsu" value="bunkatsu">申告期限後3年以内の分割見込書（税務署）</option>
@@ -115,7 +115,8 @@
             <option v-if="docEnabled.willdraft" value="willdraft">遺言書の文例と財産目録（遺言を作る人向け）</option>
             <option v-if="docEnabled.izohouki" value="izohouki">遺贈放棄の通知書（遺言執行者・相続人へ）</option>
             <option v-if="docEnabled.kennin" value="kennin">遺言書の検認申立書（家庭裁判所）</option>
-            <option v-if="docEnabled.decReg" value="decreg">　└ 被相続人名義の住所・氏名の変更（更正）登記申請書</option>
+            <option v-if="docEnabled.decReg" value="decreg">被相続人名義の住所・氏名の変更（更正）登記申請書</option>
+          <option v-if="docEnabled.seisei" value="seisei">所有権更正登記申請書</option>
         </select>
       </label>
     </div>
@@ -655,83 +656,78 @@
       <div class="section">
         <div class="doc-tree">
           <div class="doc-col">
-          <div class="checkbox-group">
-            <input id="doc-ichiranzu" type="checkbox" v-model="docs.ichiranzu">
-            <label for="doc-ichiranzu">法定相続情報一覧図 <span v-if="docs.ichiranzu" class="doc-count">{{ docCounts.ichiranzu }}通（この被相続人につき1通）</span></label>
-          </div>
-          <div v-if="docs.ichiranzu" class="doc-tree-child">
+          <div class="doc-main-title">主な書類</div>
+          <fieldset class="doc-group">
+            <legend>法定相続情報一覧図を取る</legend>
             <div class="checkbox-group">
-              <input id="doc-moshidesho" type="checkbox" v-model="docs.moshidesho">
-              <label for="doc-moshidesho">申出書（法定相続情報一覧図の保管及び交付の申出書） <span v-if="docs.moshidesho" class="doc-count">{{ docCounts.moshidesho }}通</span></label>
+              <input id="doc-ichiranzu" type="checkbox" v-model="docs.ichiranzu">
+              <label for="doc-ichiranzu">法定相続情報一覧図 <span v-if="docs.ichiranzu" class="doc-count">{{ docCounts.ichiranzu }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="法定相続情報一覧図について" @click.stop.prevent="openTipKey('doc_ichiranzu')" @keydown.enter="openTipKey('doc_ichiranzu')">？</span></label>
             </div>
-            <div v-if="docs.moshidesho" class="doc-tree-child">
-              <div v-if="creator.isAgentMode" class="checkbox-group">
-                <input id="doc-ininjo" type="checkbox" v-model="docs.ininjo">
-                <label for="doc-ininjo">委任状（代理人が申出をする場合） <span v-if="docs.ininjo" class="doc-count">{{ docCounts.ininjo }}通</span></label>
+            <div class="checkbox-group" :class="{ 'doc-off': !docs.ichiranzu }">
+              <input id="doc-moshidesho" type="checkbox" v-model="docs.moshidesho" :disabled="!docs.ichiranzu">
+              <label for="doc-moshidesho">申出書 <span v-if="docEnabled.moshidesho" class="doc-count">{{ docCounts.moshidesho }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="申出書について" @click.stop.prevent="openTipKey('doc_moshidesho')" @keydown.enter="openTipKey('doc_moshidesho')">？</span></label>
+            </div>
+            <div v-if="creator.isAgentMode" class="checkbox-group" :class="{ 'doc-off': !docEnabled.moshidesho }">
+              <input id="doc-ininjo" type="checkbox" v-model="docs.ininjo" :disabled="!docEnabled.moshidesho">
+              <label for="doc-ininjo">委任状 <span v-if="docEnabled.ininjo" class="doc-count">{{ docCounts.ininjo }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="委任状について" @click.stop.prevent="openTipKey('doc_ininjo')" @keydown.enter="openTipKey('doc_ininjo')">？</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="doc-group">
+            <legend>相続登記をする</legend>
+            <div class="checkbox-group">
+              <input id="doc-setsumeizu" type="checkbox" v-model="docs.setsumeizu">
+              <label for="doc-setsumeizu">相続関係説明図 <span v-if="docs.setsumeizu" class="doc-count">{{ docCounts.setsumeizu }}組</span><span class="tips-mark qmark" role="button" tabindex="0" title="相続関係説明図について" @click.stop.prevent="openTipKey('doc_setsumeizu')" @keydown.enter="openTipKey('doc_setsumeizu')">？</span></label>
+            </div>
+            <div v-if="docs.setsumeizu" class="doc-sub copies-row">
+              通数 <input type="number" min="1" max="99" class="copies-input" v-model.number="docs.setsumeizuCopies" @blur="docs.setsumeizuCopies = clampCopies(docs.setsumeizuCopies)" aria-label="相続関係説明図の通数"> 通ずつ
+              <span class="copies-note">合計 {{ docCounts.setsumeizu * clampCopies(docs.setsumeizuCopies) }}通</span>
+            </div>
+            <div class="checkbox-group">
+              <input id="doc-kyogisho" type="checkbox" v-model="docs.kyogisho">
+              <label for="doc-kyogisho">遺産分割協議書
+                <span class="doc-badge" :class="kyogishoAdvice.needed ? 'doc-badge-need' : 'doc-badge-ok'">{{ kyogishoAdvice.needed ? '必要' : (singleHeirNote ? '相続人が1人なので不要' : '法定相続分どおりなら不要') }}</span><span class="tips-mark qmark" role="button" tabindex="0" title="遺産分割協議書について" @click.stop.prevent="openTipKey('doc_kyogisho')" @keydown.enter="openTipKey('doc_kyogisho')">？</span>
+              </label>
+            </div>
+            <div v-if="singleHeirNote" class="reg-note doc-sub">{{ singleHeirNote.text }}</div>
+            <div v-if="docs.kyogisho" class="doc-sub copies-row">
+              通数 <input type="number" min="1" max="99" class="copies-input" v-model.number="docs.kyogishoCopies" @blur="docs.kyogishoCopies = clampCopies(docs.kyogishoCopies)" aria-label="遺産分割協議書の通数"> 通
+            </div>
+            <div v-if="kyogishoAdvice.needed" class="doc-sub reg-note">
+              <div v-for="r in kyogishoAdvice.reasons" :key="r">・{{ r }}</div>
+            </div>
+            <div class="checkbox-group">
+              <input id="doc-toki" type="checkbox" v-model="docs.toki">
+              <label for="doc-toki">登記申請書 <span v-if="docs.toki" class="doc-count">{{ docCounts.toki }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="登記申請書について" @click.stop.prevent="openTipKey('doc_toki')" @keydown.enter="openTipKey('doc_toki')">？</span></label>
+            </div>
+            <div v-if="docs.toki" class="doc-sub">
+              <div v-if="registration.agent.enabled" class="checkbox-group">
+                <input id="doc-toukiininjo" type="checkbox" v-model="docs.toukiIninjo">
+                <label for="doc-toukiininjo">委任状（登記申請） <span v-if="docs.toukiIninjo" class="doc-count">{{ docCounts.toukiIninjo }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="委任状（登記申請）について" @click.stop.prevent="openTipKey('doc_toukiininjo')" @keydown.enter="openTipKey('doc_toukiininjo')">？</span></label>
               </div>
-              <div v-else class="reg-note">相続人の「作成者」にチェックを入れず、代理人が作成者になる場合は、委任状も作成できます。</div>
+              <div class="checkbox-group">
+                <input id="doc-jusho" type="checkbox" v-model="docs.jusho">
+                <label for="doc-jusho">共有者の住所変更（更正）登記申請書 <span v-if="docs.jusho" class="doc-count">{{ docCounts.jusho }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="共有者の住所変更（更正）登記申請書について" @click.stop.prevent="openTipKey('doc_jusho')" @keydown.enter="openTipKey('doc_jusho')">？</span></label>
+              </div>
+              <div class="checkbox-group">
+                <input id="doc-decreg" type="checkbox" v-model="docs.decReg">
+                <label for="doc-decreg">被相続人名義の住所・氏名の変更（更正）登記申請書 <span v-if="docs.decReg" class="doc-count">{{ docCounts.decReg }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="被相続人名義の住所・氏名の変更（更正）登記申請書について" @click.stop.prevent="openTipKey('doc_decreg')" @keydown.enter="openTipKey('doc_decreg')">？</span></label>
+              </div>
+              <div v-if="decRegSummary.required > 0 && !docs.decReg" class="reg-note reg-warn">⚠ 遺贈の登記で、登記簿の被相続人の住所・氏名が最後のものと違う不動産が、{{ decRegSummary.required }}件あります。遺贈では、先に、被相続人名義の変更（更正）登記が必要です。上のチェックを入れてください。</div>
+              <div class="checkbox-group">
+                <input id="doc-hozon" type="checkbox" v-model="docs.hozon">
+                <label for="doc-hozon">所有権保存登記申請書（表題登記だけの建物） <span v-if="docs.hozon" class="doc-count">{{ docCounts.hozon }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="所有権保存登記申請書について" @click.stop.prevent="openTipKey('doc_hozon')" @keydown.enter="openTipKey('doc_hozon')">？</span></label>
+              </div>
             </div>
-          </div>
-          <div class="checkbox-group">
-            <input id="doc-setsumeizu" type="checkbox" v-model="docs.setsumeizu">
-            <label for="doc-setsumeizu">相続関係説明図 <span v-if="docs.setsumeizu" class="doc-count">{{ docCounts.setsumeizu }}組（相続パターンごとに1組）</span></label>
-          </div>
-          <div v-if="docs.setsumeizu" class="doc-tree-child copies-row">
-            印刷する通数：<input type="number" min="1" max="99" class="copies-input" v-model.number="docs.setsumeizuCopies" @blur="docs.setsumeizuCopies = clampCopies(docs.setsumeizuCopies)" aria-label="相続関係説明図の通数"> 通ずつ
-            <span class="copies-note">（合計 {{ docCounts.setsumeizu * clampCopies(docs.setsumeizuCopies) }}通）登記所へ提出する分、相続人がそれぞれ保管する分など、同じ内容を複数通ほしいときに設定します。</span>
-          </div>
-          <div class="checkbox-group">
-            <input id="doc-kyogisho" type="checkbox" v-model="docs.kyogisho">
-            <label for="doc-kyogisho">遺産分割協議書
-              <span class="doc-badge" :class="kyogishoAdvice.needed ? 'doc-badge-need' : 'doc-badge-ok'">{{ kyogishoAdvice.needed ? '必要' : (singleHeirNote ? '相続人が1人なので不要' : '法定相続分どおりなら不要') }}</span>
-            </label>
-          </div>
-          <div v-if="singleHeirNote" class="reg-note doc-tree-child">{{ singleHeirNote.text }}</div>
-          <div v-if="docs.kyogisho" class="doc-tree-child copies-row">
-            印刷する通数：<input type="number" min="1" max="99" class="copies-input" v-model.number="docs.kyogishoCopies" @blur="docs.kyogishoCopies = clampCopies(docs.kyogishoCopies)" aria-label="遺産分割協議書の通数"> 通
-            <span class="copies-note">登記所へ提出する分、相続人がそれぞれ保管する分など、同じ内容を複数通ほしいときに設定します。</span>
-          </div>
-          <div v-if="kyogishoAdvice.needed" class="doc-tree-child reg-note">
-            <div v-for="r in kyogishoAdvice.reasons" :key="r">・{{ r }}</div>
-          </div>
-          <div class="checkbox-group">
-            <input id="doc-toki" type="checkbox" v-model="docs.toki">
-            <label for="doc-toki">登記申請書 <span v-if="docs.toki" class="doc-count">{{ docCounts.toki }}通（申請人の組み合わせ × 管轄登記所ごと）</span></label>
-          </div>
-          <div v-if="docs.haigusha" class="checkbox-group haigusha-fixed">
-            <span class="doc-fixed">配偶者居住権設定の登記申請書 <span class="doc-count">{{ docCounts.haigusha > 0 ? docCounts.haigusha + '通（下で選んだ建物。条件の同じ建物は1通にまとめます）' : '（下で建物を選ぶと、通数が決まります）' }}</span></span>
-            <button type="button" class="btn btn-outline btn-sm" @click="inputTab = 'family'">配偶者欄で変更</button>
-          </div>
-          <div v-if="docs.haigusha" class="doc-tree-child haigusha-picker">
-            <div class="reg-note">配偶者が住み続ける権利の登記です。<strong>相続登記とは別の書類</strong>で、相続登記と同時に（連件で）申請することも、相続登記が済んでから別に申請することもできます。配偶者居住権を設定する建物を選び、存続期間などは、「相続財産」タブの建物で入力してください（登記申請書と、登記原因証明情報の2枚が出ます）。<span class="tip-target tips-mark qmark" role="button" tabindex="0" data-tip="haigusha_multi" title="複数の建物・附属建物について" @click.stop="openTipKey('haigusha_multi')" @keydown.enter="openTipKey('haigusha_multi')">？</span></div>
-            <div v-if="haigushaBuildings.length === 0" class="reg-note reg-warn">建物（区分建物を含む）が、入力されていません。<button type="button" class="btn btn-outline btn-sm" @click="inputTab = 'assets'">「相続財産」タブで建物を追加する</button></div>
-            <label v-for="b in haigushaBuildings" :key="b.id" class="chk haigusha-pick"><input type="checkbox" v-model="b.spouseRight.enabled"><span>{{ assetKindLabel(b) }}　{{ b.location || '（所在未入力）' }} {{ b.lotNo }}</span></label>
-            <label v-if="haigushaBuildings.length > 1" class="chk haigusha-pick"><input type="checkbox" v-model="docs.haigushaCombine"><span>同じ条件（登記所・原因・存続期間・特約・所有者）の建物は、1通の登記申請書にまとめる</span></label>
-          </div>
-          <div v-if="docs.toki" class="doc-tree-child">
-            <div v-if="inputTabs.some(t => t.id === 'will')" class="reg-note">遺言がある場合は、「遺言」タブで入力します（遺言のとおりに取得する財産は、遺産分割協議書に載らず、登記申請書は、遺言の場合の形になります）。</div>
-            <div v-if="registration.agent.enabled" class="checkbox-group">
-              <input id="doc-toukiininjo" type="checkbox" v-model="docs.toukiIninjo">
-              <label for="doc-toukiininjo">委任状（登記申請を代理人に依頼する場合。委任者は申請人） <span v-if="docs.toukiIninjo" class="doc-count">{{ docCounts.toukiIninjo }}通</span></label>
+            <div v-if="docs.haigusha" class="checkbox-group haigusha-fixed">
+              <span class="doc-fixed">配偶者居住権設定の登記申請書 <span class="doc-count">{{ docCounts.haigusha > 0 ? docCounts.haigusha + '通' : '（建物を選ぶと、通数が決まります）' }}</span><span class="tips-mark qmark" role="button" tabindex="0" title="配偶者居住権設定の登記申請書について" @click.stop.prevent="openTipKey('doc_haigusha')" @keydown.enter="openTipKey('doc_haigusha')">？</span></span>
+              <button type="button" class="btn btn-outline btn-sm" @click="inputTab = 'family'">配偶者欄で変更</button>
             </div>
-            <div v-else class="reg-note">登記申請を司法書士などに依頼する場合は、「申請情報」タブの「登記申請書」で代理人を設定すると、委任状も作成できます。</div>
-            <div class="checkbox-group">
-              <input id="doc-jusho" type="checkbox" v-model="docs.jusho">
-              <label for="doc-jusho">共有者である相続人の住所変更（更正）登記申請書 <span v-if="docs.jusho" class="doc-count">{{ docCounts.jusho }}通</span></label>
+            <div v-if="docs.haigusha" class="doc-sub haigusha-picker">
+              <div v-if="haigushaBuildings.length === 0" class="reg-note reg-warn">建物（区分建物を含む）が、入力されていません。<button type="button" class="btn btn-outline btn-sm" @click="inputTab = 'assets'">「相続財産」タブで建物を追加する</button></div>
+              <label v-for="b in haigushaBuildings" :key="b.id" class="chk haigusha-pick"><input type="checkbox" v-model="b.spouseRight.enabled"><span>{{ assetKindLabel(b) }}　{{ b.location || '（所在未入力）' }} {{ b.lotNo }}</span></label>
+              <label v-if="haigushaBuildings.length > 1" class="chk haigusha-pick"><input type="checkbox" v-model="docs.haigushaCombine"><span>同じ条件（登記所・原因・存続期間・特約・所有者）の建物は、1通の登記申請書にまとめる</span></label>
             </div>
-            <div v-if="docs.jusho" class="reg-note">被相続人と共有していた不動産に、すでに共有者として登記されている相続人がいて、その住所が登記簿と違うときに、相続登記の前に、続けて申請します。住所変更か住所更正かは、相続人ごとに選べます。</div>
-            <div class="checkbox-group">
-              <input id="doc-decreg" type="checkbox" v-model="docs.decReg">
-              <label for="doc-decreg">被相続人名義の住所・氏名の変更（更正）登記申請書 <span v-if="docs.decReg" class="doc-count">{{ docCounts.decReg }}通</span></label>
-            </div>
-            <div v-if="decRegSummary.required > 0 && !docs.decReg" class="reg-note reg-warn">⚠ 遺贈の登記で、登記簿の被相続人の住所・氏名が最後のものと違う不動産が、{{ decRegSummary.required }}件あります。遺贈では、先に、被相続人名義の変更（更正）登記が必要です。上のチェックを入れてください。</div>
-            <div v-if="docs.decReg" class="reg-note">登記簿に載っている被相続人の住所・氏名が、亡くなった時の住所・氏名と違う不動産について、遺贈や相続の登記の前に、続けて申請します。違いは、「相続財産」タブの各不動産に、登記簿の住所・氏名を入力すると判定されます。<strong>相続登記では、この登記を省略できます</strong>（同一人であることを示す書類を添付します）。遺贈の登記では、先に必要です。</div>
-            <div class="checkbox-group">
-              <input id="doc-hozon" type="checkbox" v-model="docs.hozon">
-              <label for="doc-hozon">所有権保存登記申請書（表題登記だけの建物） <span v-if="docs.hozon" class="doc-count">{{ docCounts.hozon }}通</span></label>
-            </div>
-            <div v-if="docs.hozon" class="reg-note">建物に所有権の登記がないと、相続登記はできません。「相続財産」タブで、その建物の「所有権の登記」を「表題登記だけ」にすると、作られます。名義（相続人か被相続人か）と、課税価格・登録免許税額を空欄にするかは、「申請情報」タブの「所有権保存」で選びます。</div>
-          </div>
+          </fieldset>
           </div>
           <div class="doc-col">
           <div class="doc-others-title">そのほかの書類（未完成）</div>
@@ -739,16 +735,14 @@
             <legend>登記所に出す書類<span v-if="[docs.shinkoku, docs.zoyo, docs.jouto].filter(Boolean).length" class="doc-group-n">{{ [docs.shinkoku, docs.zoyo, docs.jouto].filter(Boolean).length }}種類を選択中</span></legend>
             <div class="checkbox-group">
               <input id="doc-shinkoku" type="checkbox" v-model="docs.shinkoku">
-              <label for="doc-shinkoku">相続人申出書（相続人申告登記） <span v-if="docs.shinkoku" class="doc-count">{{ docCounts.shinkoku }}通</span></label>
+              <label for="doc-shinkoku">相続人申出書（相続人申告登記） <span v-if="docs.shinkoku" class="doc-count">{{ docCounts.shinkoku }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="相続人申出書（相続人申告登記）について" @click.stop.prevent="openTipKey('doc_shinkoku')" @keydown.enter="openTipKey('doc_shinkoku')">？</span></label>
             </div>
-            <div v-if="docs.shinkoku" class="reg-note">遺産分割がまとまらないときなどに、まず「自分が相続人です」と登記所に申し出る簡易な手続です（相続登記の義務を果たしたことになります）。押印も登録免許税も要りません。登記申請書を作らなくても作れます。申出先は、不動産の管轄の登記所ごとに1通です。</div>
+            
             <div class="checkbox-group">
               <input id="doc-zoyo" type="checkbox" v-model="docs.zoyo">
-              <label for="doc-zoyo">贈与・交換の登記申請書 <span v-if="docs.zoyo" class="doc-count">{{ docCounts.zoyo }}通</span><span class="tip-target tips-mark qmark" role="button" tabindex="0" data-tip="zoyo_basis" title="贈与・交換の登記申請書について" @click.stop.prevent="openTipKey('zoyo_basis')" @keydown.enter="openTipKey('zoyo_basis')">？</span><span class="doc-hint">（遺言と異なる分け方のとき。遺言どおりの相続登記のあと）</span></label>
+              <label for="doc-zoyo">贈与・交換の登記申請書 <span v-if="docs.zoyo" class="doc-count">{{ docCounts.zoyo }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="贈与・交換の登記申請書について" @click.stop.prevent="openTipKey('zoyo_basis')" @keydown.enter="openTipKey('zoyo_basis')">？</span></label>
             </div>
-            <div v-if="docs.zoyo" class="reg-note zoyo-box">
-              遺言どおりの相続登記のあとに、相続人の間で、不動産を<strong>贈与</strong>または<strong>交換</strong>する登記の申請書です。移転（渡す人→受け取る人）ごとに、1通を作ります。不動産は、「相続財産」のタブで入れてください。登録免許税は、不動産の価額の<strong>1000分の20</strong>です。
-              <div v-for="(row, ri) in docs.zoyoList" :key="row.id" class="zoyo-row">
+            <div v-if="docs.zoyo" class="doc-form zoyo-box"><div v-for="(row, ri) in docs.zoyoList" :key="row.id" class="zoyo-row">
                 <div class="zoyo-row-head"><strong>移転 {{ ri + 1 }}</strong><button type="button" class="btn btn-danger btn-sm" @click="removeZoyoRow(ri)">削除</button></div>
                 <div class="form-row">
                   <div class="form-group"><label>原因</label><select v-model="row.cause"><option value="gift">贈与</option><option value="swap">交換</option><option value="ssale">相続分の売買（持分全部移転）</option><option value="sgift">相続分の贈与（持分全部移転）</option></select></div>
@@ -786,23 +780,40 @@
             </div>
             <div class="checkbox-group">
               <input id="doc-jouto" type="checkbox" v-model="docs.jouto">
-              <label for="doc-jouto">相続分譲渡証書 <span v-if="docs.jouto" class="doc-count">{{ docCounts.jouto }}通</span><span class="doc-hint">（相続分の譲渡があるとき。登記申請書の「代理人」の小タブの「相続分の譲渡がある」で入力）</span></label>
+              <label for="doc-jouto">相続分譲渡証書 <span v-if="docs.jouto" class="doc-count">{{ docCounts.jouto }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="相続分譲渡証書について" @click.stop.prevent="openTipKey('doc_jouto')" @keydown.enter="openTipKey('doc_jouto')">？</span></label>
+            </div>
+          
+            <div class="checkbox-group">
+              <input id="doc-seisei" type="checkbox" v-model="docs.seisei">
+              <label for="doc-seisei">所有権更正登記申請書 <span v-if="docs.seisei" class="doc-count">{{ docCounts.seisei }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="所有権更正登記申請書について" @click.stop.prevent="openTipKey('doc_seisei')" @keydown.enter="openTipKey('doc_seisei')">？</span></label>
+            </div>
+            <div v-if="docs.seisei" class="doc-form">
+              <div class="form-group">
+                <label for="seisei-date">遺産分割協議が成立した日</label>
+                <input id="seisei-date" type="text" v-model="docs.seiseiDate" placeholder="空欄なら、遺産分割協議書の日付">
+              </div>
+              <div class="form-group">
+                <label>法定相続分で登記したときの、登記簿の順位番号（不動産ごと）</label>
+                <div v-for="pr in seiseiProps" :key="pr.id" class="seisei-row">
+                  <span class="seisei-name">{{ propShortName(pr) }}</span>
+                  <input type="text" class="seisei-rank" v-model="docs.seiseiRank[pr.id]" placeholder="例：2" :aria-label="propShortName(pr) + 'の順位番号'"> 番
+                </div>
+              </div>
+              <div v-for="n in seiseiNotes" :key="n" class="reg-note reg-warn">⚠ {{ n }}</div>
             </div>
           </fieldset>
           <fieldset class="doc-group">
             <legend>家庭裁判所に出す書類<span v-if="[docs.houki, docs.kennin].filter(Boolean).length" class="doc-group-n">{{ [docs.houki, docs.kennin].filter(Boolean).length }}種類を選択中</span></legend>
             <div class="checkbox-group">
               <input id="doc-houki" type="checkbox" v-model="docs.houki">
-              <label for="doc-houki">相続放棄申述書 <span v-if="docs.houki" class="doc-count">{{ docCounts.houki }}通</span></label>
+              <label for="doc-houki">相続放棄申述書 <span v-if="docs.houki" class="doc-count">{{ docCounts.houki }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="相続放棄申述書について" @click.stop.prevent="openTipKey('doc_houki')" @keydown.enter="openTipKey('doc_houki')">？</span></label>
             </div>
-            <div v-if="docs.houki" class="reg-note">
-              自己のために相続の開始があったことを知った時から<strong>3か月以内</strong>に、被相続人の最後の住所地の家庭裁判所に出します。放棄する人ごとに1通です。放棄するかどうかは、手引きの「相続放棄」を読んで、ご自分で決めてください（財産を処分すると、放棄できなくなるおそれがあります）。登記の書類ではありません。
-              <div class="form-group"><label>放棄する人（選んだ人の分が、1通ずつ作られます）</label>
+            <div v-if="docs.houki" class="doc-form"><div class="form-group"><label>放棄する人（選んだ人の分が、1通ずつ作られます）</label>
                 <label class="chk" style="display:block;" v-for="h in houkiCandidates" :key="h.id"><input type="checkbox" :value="h.id" v-model="docs.houkiIds"> {{ h.name }}（{{ h.role }}）</label>
               </div>
               <div class="form-group" v-if="houkiLegateeCandidates.length"><label>遺言で包括遺贈を受けた人（相続人以外）が放棄するとき</label>
                 <label class="chk" style="display:block;" v-for="h in houkiLegateeCandidates" :key="h.id"><input type="checkbox" :value="h.id" v-model="docs.houkiIds"> {{ h.name }}（{{ h.role }}）</label>
-                <div class="doc-note">「全財産」「遺産の〇分の〇」のように、割合で遺贈された人（包括遺贈）の放棄です。相続放棄に準じて、家庭裁判所に、<strong>包括遺贈があったことを知った時から3か月以内</strong>に申述します（民法第990条・第915条）。特定の財産だけを遺贈された人の放棄は、家庭裁判所の手続は要らないので、「遺贈放棄の通知書」を使ってください。下の「相続の開始を知った日」は、「包括遺贈があったことを知った日」として使います（「先順位者の相続放棄を知った日」は、当てはまりません）。</div>
+                
                 <div v-for="h in houkiLegateeCandidates" :key="'hkst' + h.id">
                   <div v-if="docs.houkiIds.indexOf(h.id) >= 0" class="form-row">
                     <div class="form-group"><label>{{ h.name }}さんの状況</label>
@@ -816,7 +827,7 @@
                       <div class="form-group"><label>法定代理人の住所</label><address-input :model-value="applicantInfo(h).repAddr" @update:model-value="setApplicantField(h, 'repAddr', $event)"></address-input></div>
                     </template>
                   </div>
-                  <div v-if="docs.houkiIds.indexOf(h.id) >= 0 && repRoleOptions(applicantInfo(h).status).length && applicantInfo(h).status !== 'curatee'" class="doc-note">法定代理人が、本人に代わって申述します。法定代理人と本人の利益が相反するとき（例：法定代理人も遺言者の相続人で、本人の放棄によって利益を受ける場合）は、特別代理人の選任が必要になることがあります。必要かどうかは、家庭裁判所に確認してください（専用の案内は、裁判所のウェブサイトで確認できていません）。</div>
+                  
                 </div>
               </div>
               <div class="form-group"><label>申述先の家庭裁判所（被相続人の最後の住所地）</label><input type="text" v-model="docs.houkiCourt" placeholder="例：〇〇家庭裁判所"></div>
@@ -831,11 +842,9 @@
             </div>
             <div class="checkbox-group">
               <input id="doc-kennin" type="checkbox" v-model="docs.kennin">
-              <label for="doc-kennin">遺言書の検認申立書 <span v-if="docs.kennin" class="doc-count">{{ docCounts.kennin }}通</span></label>
+              <label for="doc-kennin">遺言書の検認申立書 <span v-if="docs.kennin" class="doc-count">{{ docCounts.kennin }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="遺言書の検認申立書について" @click.stop.prevent="openTipKey('doc_kennin')" @keydown.enter="openTipKey('doc_kennin')">？</span></label>
             </div>
-            <div v-if="docs.kennin" class="reg-note">
-              自筆証書遺言（法務局の保管制度を使っていないもの）や、封印のある遺言書は、家庭裁判所の<strong>検認</strong>が要ります。遺言書の保管者か、遺言書を発見した相続人が、<strong>遺言者の最後の住所地の家庭裁判所</strong>に申し立てます。費用は、遺言書1通につき収入印紙800円と、連絡用の郵便切手（家庭裁判所ごとに違う）です。検認は、遺言の有効・無効を決める手続ではありません。公正証書遺言と、法務局が保管している自筆証書遺言は、検認が要りません。
-              <div class="form-group"><label>申立人（遺言書の保管者・発見した相続人）</label><select v-model="docs.kenninId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
+            <div v-if="docs.kennin" class="doc-form"><div class="form-group"><label>申立人（遺言書の保管者・発見した相続人）</label><select v-model="docs.kenninId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
               <div class="form-group"><label>申立先の家庭裁判所（遺言者の最後の住所地）</label><input type="text" v-model="docs.kenninCourt" placeholder="例：〇〇家庭裁判所"></div>
               <div class="form-group"><label>遺言書を、どうして持っているか</label>
                 <select v-model="docs.kenninHow"><option value="keep">遺言者から生前に預かって、保管していた</option><option value="found">遺言者の死亡後に、発見した</option></select>
@@ -848,16 +857,14 @@
             <legend>税務署に出す書類<span v-if="[docs.junkakutei, docs.bunkatsu, docs.shounin].filter(Boolean).length" class="doc-group-n">{{ [docs.junkakutei, docs.bunkatsu, docs.shounin].filter(Boolean).length }}種類を選択中</span></legend>
             <div class="checkbox-group">
               <input id="doc-junkakutei" type="checkbox" v-model="docs.junkakutei">
-              <label for="doc-junkakutei">準確定申告の付表 <span v-if="docs.junkakutei" class="doc-count">{{ docCounts.junkakutei }}通</span></label>
+              <label for="doc-junkakutei">準確定申告の付表 <span v-if="docs.junkakutei" class="doc-count">{{ docCounts.junkakutei }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="準確定申告の付表について" @click.stop.prevent="openTipKey('doc_junkakutei')" @keydown.enter="openTipKey('doc_junkakutei')">？</span></label>
             </div>
-            <div v-if="docs.junkakutei" class="reg-note">被相続人に確定申告が必要な所得があったときの「準確定申告」（相続の開始を知った日の翌日から4か月以内）に添える、「確定申告書付表（兼相続人の代表者指定届出書）」です。登記の書類ではありません。相続人が1人のときは、付表を省略できます。個人番号・職業・電話番号・取得財産の価額は、手で書きます。</div>
+            
             <div class="checkbox-group">
               <input id="doc-bunkatsu" type="checkbox" v-model="docs.bunkatsu">
-              <label for="doc-bunkatsu">申告期限後3年以内の分割見込書 <span v-if="docs.bunkatsu" class="doc-count">{{ docCounts.bunkatsu }}通</span></label>
+              <label for="doc-bunkatsu">申告期限後3年以内の分割見込書 <span v-if="docs.bunkatsu" class="doc-count">{{ docCounts.bunkatsu }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="分割見込書について" @click.stop.prevent="openTipKey('doc_bunkatsu')" @keydown.enter="openTipKey('doc_bunkatsu')">？</span></label>
             </div>
-            <div v-if="docs.bunkatsu" class="reg-note">
-              相続税の申告期限（相続開始を知った日の翌日から10か月）までに遺産が分割できないとき、相続税の申告書に添える書類です。後で分割したときに、配偶者の税額軽減などの特例を使えるようにします。登記の書類ではありません。<strong>理由と見込みは、事情に合わせて、ご自分で書いてください。</strong>
-              <div class="form-group"><label>分割されていない理由</label><textarea v-model="docs.bunkatsuReason" rows="3" placeholder="例：相続人の間で、遺産の範囲と分け方について、まだ話し合いがまとまっていないため。"></textarea></div>
+            <div v-if="docs.bunkatsu" class="doc-form"><div class="form-group"><label>分割されていない理由</label><textarea v-model="docs.bunkatsuReason" rows="3" placeholder="例：相続人の間で、遺産の範囲と分け方について、まだ話し合いがまとまっていないため。"></textarea></div>
               <div class="form-group"><label>分割の見込みの詳細</label><textarea v-model="docs.bunkatsuDetail" rows="3" placeholder="例：申告期限から3年以内に、相続人全員で遺産分割協議を行い、分割する見込みです。"></textarea></div>
               <div class="form-group"><label>適用を受けようとする特例等</label>
                 <label class="chk" style="display:block;"><input type="checkbox" v-model="docs.bunkatsuHaigusha"> 配偶者に対する相続税額の軽減（相続税法第19条の2第1項）</label>
@@ -868,11 +875,9 @@
             </div>
             <div class="checkbox-group">
               <input id="doc-shounin" type="checkbox" v-model="docs.shounin">
-              <label for="doc-shounin">未分割のやむを得ない事由がある旨の承認申請書 <span v-if="docs.shounin" class="doc-count">{{ docCounts.shounin }}通</span></label>
+              <label for="doc-shounin">未分割のやむを得ない事由がある旨の承認申請書 <span v-if="docs.shounin" class="doc-count">{{ docCounts.shounin }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="未分割の承認申請書について" @click.stop.prevent="openTipKey('doc_shounin')" @keydown.enter="openTipKey('doc_shounin')">？</span></label>
             </div>
-            <div v-if="docs.shounin" class="reg-note">
-              申告期限から3年を過ぎても、訴えの提起などのやむを得ない事由で遺産が分割できないとき、配偶者の税額軽減などの特例を、分割後に使えるようにする申請です。<strong>申告期限後3年を経過する日の翌日から2か月以内</strong>に、被相続人の相続開始時の住所地を所轄する税務署長へ出します。<strong>特例の種類ごとに1通</strong>です。やむを得ない事由に応じて、添付書類（判決・訴状の写しなど）が要ります。国税庁の様式（最新）と見比べてください。
-              <div class="form-group"><label>提出先の税務署（被相続人の相続開始時の住所地を所轄する税務署。申請者の住所地の税務署ではありません）</label><input type="text" v-model="docs.shouninOffice" placeholder="例：〇〇税務署長"></div>
+            <div v-if="docs.shounin" class="doc-form"><div class="form-group"><label>提出先の税務署（被相続人の相続開始時の住所地を所轄する税務署。申請者の住所地の税務署ではありません）</label><input type="text" v-model="docs.shouninOffice" placeholder="例：〇〇税務署長"></div>
               <div class="form-group"><label>申請者（特例の適用を受ける相続人等。小規模宅地等・特定計画山林・特定事業用資産の特例で2人以上のときは連署。共同で出せないときは、別々に出せます）</label>
                 <label class="chk" style="display:block;" v-for="h in houkiCandidates" :key="h.id"><input type="checkbox" :value="h.id" v-model="docs.shouninIds"> {{ h.name }}（{{ h.role }}）</label>
               </div>
@@ -890,32 +895,26 @@
             <legend>相手方・市区町村に送る書類<span v-if="[docs.iryubun, docs.izohouki, docs.kosekireq].filter(Boolean).length" class="doc-group-n">{{ [docs.iryubun, docs.izohouki, docs.kosekireq].filter(Boolean).length }}種類を選択中</span></legend>
             <div class="checkbox-group">
               <input id="doc-iryubun" type="checkbox" v-model="docs.iryubun">
-              <label for="doc-iryubun">遺留分侵害額請求の通知書 <span v-if="docs.iryubun" class="doc-count">{{ docCounts.iryubun }}通</span></label>
+              <label for="doc-iryubun">遺留分侵害額請求の通知書 <span v-if="docs.iryubun" class="doc-count">{{ docCounts.iryubun }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="遺留分侵害額請求の通知書について" @click.stop.prevent="openTipKey('doc_iryubun')" @keydown.enter="openTipKey('doc_iryubun')">？</span></label>
             </div>
-            <div v-if="docs.iryubun" class="reg-note">
-              遺言や生前贈与で、法定の最低限の取り分（遺留分）が侵害されたときに、受け取った人へ、金銭の支払を請求する文書です。<strong>請求の期限は、相続の開始と、遺留分を侵害する贈与・遺贈があったことを知った時から1年（相続開始から10年）</strong>です（民法第1048条）。相手方に届いたことを証明するため、配達証明付きの内容証明郵便で送ることが多いです。請求できるか、いくらになるかは、専門家に確認してください。
-              <div class="form-group"><label>請求する人（遺留分権利者）</label><select v-model="docs.iryubunId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
+            <div v-if="docs.iryubun" class="doc-form"><div class="form-group"><label>請求する人（遺留分権利者）</label><select v-model="docs.iryubunId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
               <div class="form-group"><label>請求の相手方（遺言や贈与で財産を受け取った人）の氏名・住所</label><input type="text" v-model="docs.iryubunName" placeholder="氏名"><input type="text" v-model="docs.iryubunAddr" placeholder="住所" style="margin-top:4px;"></div>
               <div class="form-group"><label>侵害の原因</label><select v-model="docs.iryubunCause"><option value="will">遺言（遺贈・「相続させる」旨の遺言）</option><option value="gift">生前の贈与</option></select><textarea v-model="docs.iryubunDetail" rows="3" placeholder="例：令和〇年〇月〇日付けの遺言により、被相続人の財産のすべてを、あなたに相続させるとされています。" style="margin-top:4px;"></textarea></div>
             </div>
             <div class="checkbox-group">
               <input id="doc-izohouki" type="checkbox" v-model="docs.izohouki">
-              <label for="doc-izohouki">遺贈放棄の通知書 <span v-if="docs.izohouki" class="doc-count">{{ docCounts.izohouki }}通</span><span class="doc-hint">（遺言で遺贈された人が、放棄するとき）</span></label>
+              <label for="doc-izohouki">遺贈放棄の通知書 <span v-if="docs.izohouki" class="doc-count">{{ docCounts.izohouki }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="遺贈放棄の通知書について" @click.stop.prevent="openTipKey('doc_izohouki')" @keydown.enter="openTipKey('doc_izohouki')">？</span></label>
             </div>
-            <div v-if="docs.izohouki" class="reg-note">
-              遺言で、特定の財産を遺贈された人は、遺言者の死亡後、いつでも、遺贈を放棄できます（民法第986条1項）。放棄は、遺言執行者、または、相続人に、通知します（家庭裁判所の手続は、要りません）。<strong>包括遺贈の放棄は、家庭裁判所に、3か月以内に申述します</strong>（相続放棄に準じる手続です。上の「相続放棄申述書」で、遺言で包括遺贈を受けた人を選ぶと、下書きが作れます）。遺言と異なる遺産分割をするときの、受遺者の同意としても使えます。
-              <div class="form-group"><label>放棄する人（受遺者）</label><select v-model="docs.izohoukiId"><option value="">選んでください</option><option v-for="p in willDraftPeople" :key="p.id" :value="p.id">{{ p.name }}（{{ p.role || '受遺者' }}）</option></select></div>
+            <div v-if="docs.izohouki" class="doc-form"><div class="form-group"><label>放棄する人（受遺者）</label><select v-model="docs.izohoukiId"><option value="">選んでください</option><option v-for="p in willDraftPeople" :key="p.id" :value="p.id">{{ p.name }}（{{ p.role || '受遺者' }}）</option></select></div>
               <div class="form-group"><label>通知する相手（遺言執行者。いなければ、相続人の代表）の氏名・住所</label><input type="text" v-model="docs.izohoukiTo" placeholder="氏名"><input type="text" v-model="docs.izohoukiToAddr" placeholder="住所" style="margin-top:4px;"></div>
               <div class="form-group"><label>遺贈された財産（遺言書の記載）</label><textarea v-model="docs.izohoukiWill" rows="2" placeholder="例：別紙財産目録の不動産（〇〇市〇〇町〇番）"></textarea>
                 <select v-model="docs.izohoukiPart" style="margin-top:4px;"><option value="all">全部を放棄する</option><option value="part">上記の財産について、放棄する（一部）</option></select></div>
             </div>
             <div class="checkbox-group">
               <input id="doc-kosekireq" type="checkbox" v-model="docs.kosekireq">
-              <label for="doc-kosekireq">戸籍謄本等の郵送請求書 <span v-if="docs.kosekireq" class="doc-count">{{ docCounts.kosekireq }}通</span><span class="doc-hint">（本籍地の市区町村に送る）</span></label>
+              <label for="doc-kosekireq">戸籍謄本等の郵送請求書 <span v-if="docs.kosekireq" class="doc-count">{{ docCounts.kosekireq }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="戸籍謄本等の郵送請求書について" @click.stop.prevent="openTipKey('doc_kosekireq')" @keydown.enter="openTipKey('doc_kosekireq')">？</span></label>
             </div>
-            <div v-if="docs.kosekireq" class="reg-note">
-              本籍地が遠いときに、郵送で戸籍を取り寄せる請求書です。本籍地の市区町村ごとに1通ずつ作ります（本籍地が変わっているときは、その都度、書き直してください）。請求先の市区町村の様式があるときは、その様式を使ってください。
-              <div class="form-group"><label>請求する人</label><select v-model="docs.kosekiId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
+            <div v-if="docs.kosekireq" class="doc-form"><div class="form-group"><label>請求する人</label><select v-model="docs.kosekiId"><option value="">選んでください</option><option v-for="h in houkiCandidates" :key="h.id" :value="h.id">{{ h.name }}（{{ h.role }}）</option></select></div>
               <div class="form-group"><label>請求先の市区町村</label><input type="text" v-model="docs.kosekiCity" placeholder="例：〇〇市長"></div>
               <div class="form-group"><label>戸籍の筆頭者（空にすると、被相続人の氏名）</label><input type="text" v-model="docs.kosekiHead" placeholder="筆頭者の氏名"></div>
               <div class="form-group"><label>請求する書類と通数</label>
@@ -930,14 +929,13 @@
             <legend>遺言を作る人向け<span v-if="[docs.willDraft].filter(Boolean).length" class="doc-group-n">{{ [docs.willDraft].filter(Boolean).length }}種類を選択中</span></legend>
             <div class="checkbox-group">
               <input id="doc-willdraft" type="checkbox" v-model="docs.willDraft">
-              <label for="doc-willdraft">遺言書の文例と財産目録 <span v-if="docs.willDraft" class="doc-count">{{ docCounts.willdraft }}通</span></label>
+              <label for="doc-willdraft">遺言書の文例と財産目録 <span v-if="docs.willDraft" class="doc-count">{{ docCounts.willdraft }}通</span><span class="tips-mark qmark" role="button" tabindex="0" title="遺言書の文例と財産目録について" @click.stop.prevent="openTipKey('doc_willdraft')" @keydown.enter="openTipKey('doc_willdraft')">？</span></label>
             </div>
-            <div v-if="docs.willDraft" class="reg-note">
-              遺言を作る人が、自分で入力して使う機能です。「被相続人」の欄に<strong>遺言者ご自身</strong>、「推定相続人」の欄に家族を入力し、「相続財産」タブで、<strong>誰に何を渡すか</strong>（取得者・持分・取得の根拠）を決めると、<strong>自筆証書遺言の文例</strong>と、<strong>財産目録</strong>が作られます。本文は、見本を見ながら、<strong>全文を手書き</strong>してください（財産目録は、パソコンで作ってよい）。書き方は、<a href="#" @click.prevent="openGuide('guide2', 'willmaking')">手引きの「遺言書を作る」</a>にあります。
-              <div class="doc-note">文例に入れる項目（上記以外の財産・補充・遺言執行者・付言）は、<a href="#" @click.prevent="inputTab = 'will'">「遺言」タブ</a>で入力します。</div>
+            <div v-if="docs.willDraft" class="doc-form"><button type="button" class="btn btn-outline btn-sm" @click="inputTab = 'will'">「遺言」タブで、項目を入力する</button>
             </div>
           </fieldset>
-          </div>
+                    <div class="doc-note doc-others-foot">手引き：<a href="#" @click.prevent="openGuide('guide5', 'pension')">年金の手続</a>・<a href="#" @click.prevent="openGuide('guide5', 'bank')">預貯金・株式の手続</a></div>
+</div>
         </div>
       </div>
 
@@ -1129,6 +1127,7 @@
             <button class="btn btn-outline btn-sm" @click="setAllProps(false)">すべて閉じる</button>
           </span>
         </div>
+        <div class="doc-note">預貯金・株式を、金融機関・証券会社で手続するとき（払戻し・仮払い・名義の変更）は、<a href="#" @click.prevent="openGuide('guide5', 'bank')">手引き「預貯金・株式などの手続」</a>に、流れと必要書類があります（このアプリでは、金融機関の書類は作れません）。</div>
         <div v-if="registration.properties.length === 0" class="empty-state">相続財産がありません。上のボタンで追加してください。</div>
         <div v-for="(pr, pi) in registration.properties" :key="pr.id" :id="'prop-' + pr.id" class="reg-card prop-card" :class="{ 'prop-open': isPropOpen(pr) }">
           <!-- 見出し（閉じているときは、所在だけを表示。▼を押すと開く） -->
@@ -1450,7 +1449,7 @@
 <div v-show="activeFilingTab === 'toki'" data-sub="toki" class="item-tabs" role="tablist" aria-label="登記申請書の項目"><button v-for="t in tokiItems" :key="t.id" type="button" role="tab" class="item-tab" :class="{ active: activeTokiItem === t.id }" :aria-selected="activeTokiItem === t.id" @click="tokiItem = t.id">{{ t.label }}</button></div>
         <div v-show="activeFilingTab === 'toki' && activeTokiItem === 'prep'" data-sub="toki" data-item="toki:prep" class="section toki-prep">
           <div class="section-title">相続登記の期限と、集める書類</div>
-          <div class="reg-note">相続登記は、令和6年4月1日から<strong>義務</strong>です。相続（不動産の所有権の取得）を知った日から<strong>3年以内</strong>に申請します。正当な理由なく怠ると、10万円以下の過料の対象になります。令和6年4月1日より前に始まった相続も対象で、その場合は、令和6年4月1日（または、知った日がそれより後ならその日）から3年以内です。遺産分割が成立したときは、成立の日から3年以内に、その内容に基づく登記が必要です。すぐに遺産分割がまとまらないときは、相続人申告登記（相続人であることの申出）をすれば、義務を果たしたものとされます（相続登記の代わりではありません）。</div>
+          <div class="reg-note">相続登記は、令和6年4月1日から<strong>義務</strong>です。相続（不動産の所有権の取得）を知った日から<strong>3年以内</strong>に申請します。正当な理由なく怠ると、10万円以下の過料の対象になります。令和6年4月1日より前に始まった相続も対象で、その場合は、令和6年4月1日（または、知った日がそれより後ならその日）から3年以内です。遺産分割が成立したときは、成立の日から3年以内に、その内容に基づく登記が必要です。法定相続分で登記したあとに遺産分割をしたときは、<strong>所有権の更正登記</strong>になります（<a href="#" @click.prevent="openGuide('guide4', 'afterlegal')">手引き「法定相続分で相続登記をしたあとの遺産分割」</a>。申請書は、「そのほかの書類」の「所有権更正登記申請書」で作れます）。すぐに遺産分割がまとまらないときは、相続人申告登記（相続人であることの申出）をすれば、義務を果たしたものとされます（相続登記の代わりではありません）。</div>
           <div class="form-row">
             <div class="form-group"><label>相続の開始を知った日（空欄は、被相続人の死亡日）</label>
               <era-date :model-value="registration.knownOn" kind="death" @update:modelValue="registration.knownOn = $event"></era-date></div>
@@ -2743,6 +2742,83 @@
             </table>
           </div>
         </div>
+        <div v-else-if="docType === 'seisei'">
+          <div v-if="seiseiApplications.length === 0" class="paper doc-paper">
+            <div class="doc-note no-print">所有権更正登記申請書の対象がありません。「相続財産」タブに不動産を入れ、相続パターンで取得する人（と持分）を決めてください。{{ seiseiNotes.join(' ') }}</div>
+          </div>
+          <template v-for="(sa, si) in seiseiApplications" :key="sa.key">
+            <div class="paper doc-paper print-page">
+              <div class="doc-title">登 記 申 請 書</div>
+              <div class="doc-note no-print" style="text-align:right;">（{{ si + 1 }}／{{ seiseiApplications.length }}通　{{ sa.ap.pattern.name }}　{{ sa.purpose }}）</div>
+              <div class="doc-note no-print note-line"><button type="button" class="note-q" title="説明（印刷されません）" aria-label="説明（印刷されません）" @click="openPaperNote('所有権更正登記申請書について', ['法定相続分で相続登記がされている不動産について、遺産分割などで、持分が法定相続分と変わったときの登記です（法務省民二第538号。令和5年4月1日から）。持分が増える相続人（権利者）が、単独で申請できます。持分が減る相続人（義務者）の登記識別情報・印鑑証明書は、要りません。', '登記の目的の「〇番」は、法定相続分の相続登記の順位番号です（登記事項証明書の甲区で確認します）。', '新しく登記名義人になる人の、氏名のふりがな・生年月日などの記載が要るかは、登記所の最新の記載例で確認してください。', '登録免許税は、更正する不動産1個につき1,000円です。'])">？</button></div>
+              <div v-for="w in sa.warnings" :key="w" class="doc-note doc-warn no-print" style="color:var(--danger);">⚠ {{ w }}（印刷されません）</div>
+              <table class="moshidesho-table">
+                <tr><th>登記の目的</th><td>{{ sa.purpose }}</td></tr>
+                <tr><th>原　　因</th><td><template v-for="(ln, li) in sa.causeLines" :key="li">{{ ln }}<br></template></td></tr>
+                <tr><th>更正後の事項</th><td><template v-for="(ln, li) in sa.afterLines" :key="li">{{ ln }}<br></template></td></tr>
+                <tr>
+                  <th>権 利 者<br>（申請人）</th>
+                  <td>
+                    <template v-for="(p, pi) in sa.rights" :key="p.id">（被相続人　{{ deceased.name }}）<br>{{ p.addr }}<br>{{ p.name }}<template v-if="!registration.agent.enabled">　<span class="seal-mark" data-tip="seal_toki">印</span></template><br></template>
+                    連絡先の電話番号　{{ registration.contact }}
+                  </td>
+                </tr>
+                <tr>
+                  <th>義 務 者</th>
+                  <td><template v-for="(p, pi) in sa.obligors" :key="p.id">{{ p.addr }}<br>{{ p.name }}<br></template></td>
+                </tr>
+                <tr v-if="registration.agent.enabled">
+                  <th>代 理 人</th>
+                  <td>{{ registration.agent.address }}<br>{{ registration.agent.name }}　<span class="seal-mark" data-tip="seal_toki_agent">印</span></td>
+                </tr>
+                <tr>
+                  <th>添付情報</th>
+                  <td><span class="tip-target" data-tip="att_genin">登記原因証明情報</span>（{{ sa.isIzon ? '遺言書。検認が必要なものは、検認済証明書つき' : '遺産分割協議書、押印した申請人以外の相続人の印鑑証明書' }}）<template v-if="registration.agent.enabled">　<span class="tip-target" data-tip="att_dairi">代理権限証明情報</span></template></td>
+                </tr>
+                <tr>
+                  <th>申請年月日・<br>登記所</th>
+                  <td><span data-tip="date_toki">{{ registration.applicationDate }}申請</span>　{{ sa.office || '〇〇法務局（又は地方法務局）〇〇支局（又は出張所）' }}</td>
+                </tr>
+                <tr><th><span class="tip-target" data-tip="tax_general">登録免許税</span></th><td>金{{ yen(sa.tax) }}円（不動産{{ sa.properties.length }}個 × 1,000円）</td></tr>
+                <tr>
+                  <th>不動産の表示</th>
+                  <td>
+                    <div v-for="pr in sa.properties" :key="pr.id" class="touki-prop">
+                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+            <div v-if="registration.agent.enabled" class="paper doc-paper print-page">
+              <div class="doc-title">委 任 状</div>
+              <div class="doc-note no-print" style="text-align:right;">（{{ si + 1 }}／{{ seiseiApplications.length }}通　上の登記申請書に対応）</div>
+              <p class="kyo-p" style="text-align:right;" data-tip="date_toki_ininjo">{{ registration.delegationDate }}</p>
+              <p class="kyo-p">私は、{{ registration.agent.address }}　{{ registration.agent.name }}　を代理人と定め、次の権限を委任します。</p>
+              <p class="kyo-p">
+                １　下記の登記に関し、登記申請書を作成すること及び当該登記の申請に必要な書面と共に登記申請書を管轄登記所に提出すること<br>
+                ２　登記が完了した後に通知される登記完了証を受領すること<br>
+                ３　登記の申請に不備がある場合に、当該登記の申請を取下げ、又は補正すること<br>
+                ４　登記に係る登録免許税の還付金を受領すること<br>
+                ５　上記１から４までのほか、下記の登記の申請に関し必要な一切の権限
+              </p>
+              <div v-for="p in sa.rights" :key="p.id" class="touki-person">委任者　{{ p.addr }}<br>（被相続人　{{ deceased.name }}）相続人　{{ p.name }}　<span class="seal-mark" data-tip="seal_toki_ininjo">印</span></div>
+              <p class="kyo-p" style="text-align:center;">記</p>
+              <table class="moshidesho-table">
+                <tr><th>登記の目的</th><td>{{ sa.purpose }}</td></tr>
+                <tr><th>原　　因</th><td><template v-for="(ln, li) in sa.causeLines" :key="li">{{ ln }}<br></template></td></tr>
+                <tr>
+                  <th>不動産の表示</th>
+                  <td>
+                    <div v-for="pr in sa.properties" :key="pr.id" class="touki-prop">
+                      <template v-for="(ln, li) in propertyLines(pr)" :key="li">{{ ln }}<br></template>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </template>
+        </div>
         <div v-else-if="docType === 'decreg'">
           <div v-if="decRegApplications.length === 0" class="paper doc-paper">
             <div class="doc-note no-print">変更（更正）の対象がありません。「相続財産」タブの各不動産に、登記簿の被相続人の住所・氏名を入力して、最後の住所・氏名と違うものがあると、作られます。</div>
@@ -3308,7 +3384,7 @@
 
 <footer class="app-footer">
   <div class="app-footer-note app-footer-privacy"><strong>個人情報の扱い</strong>　入力した個人情報は、収集しません。お使いのブラウザ内のJavaScriptだけで処理し、外部へ送信されません。AIの使用を含む詳しい説明は、上の「？」の「使い方・このプログラムについて」にあります。</div>
-  <div class="app-footer-version">法定相続情報一覧図作れるかもプログラム <span id="app-revised">Ver.5.20 (2026.12.04)</span></div>
+  <div class="app-footer-version">法定相続情報一覧図作れるかもプログラム <span id="app-revised">Ver.5.22 (2026.12.06)</span></div>
 </footer>
 
 <!-- 分割したJSファイル。読み込み順は依存関係の順
