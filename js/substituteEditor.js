@@ -53,6 +53,12 @@
         this.toggleCreatorFn(sub);
       },
       // 被代襲者（法定相続情報一覧図では死亡年月日しか表示されない人）かどうか。そうなら入力欄を減らす
+      // 氏名の欄をクリックしたとき・「再代襲を入力」を押したときは、その人の欄を開く（閉じない）
+      openSub(sub) { if (!this.isExpandedFn(sub.id)) this.toggleFn(sub.id); },
+      // 死亡している人で、その下の代（再代襲・数次相続）を入力できるか
+      canRe(sub) {
+        return !!sub.death && (this.allowRecursive || (this.deathKindFn && this.deathKindFn(sub) === 'after')) && (!this.deadApi || this.deadApi.wanted(sub));
+      },
       isCompact(sub) {
         return !!(this.compactDeadFn && this.compactDeadFn(sub));
       }
@@ -64,8 +70,9 @@
           <div class="sub-item-header" @click="toggleFn(sub.id)">
             <span class="sub-item-who">
               <span class="sub-item-label">{{ sub.role }}</span>
-              <input type="text" class="person-item-name-input" v-model="sub.name" placeholder="氏名を入力" aria-label="氏名" @click.stop>
+              <input type="text" class="person-item-name-input" v-model="sub.name" placeholder="氏名を入力" aria-label="氏名" @click.stop="openSub(sub)" @focus="openSub(sub)">
               <label v-if="deadApi" class="chk dead-check" @click.stop><input type="checkbox" :checked="!!sub.death" @change="deadApi.toggle(sub, $event)"><span>死亡</span></label>
+              <button v-if="canRe(sub) && !isExpandedFn(sub.id)" type="button" class="btn btn-outline btn-sm re-btn" @click.stop="openSub(sub)">＋ {{ deathKindFn && deathKindFn(sub) === 'after' ? 'この方の相続人を入力' : '再代襲を入力' }}</button>
             </span>
             <button class="btn btn-danger" @click.stop="removeFn(parentObj, si)">削除</button>
           </div>

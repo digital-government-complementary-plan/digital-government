@@ -112,8 +112,8 @@
       };
     },
 
-    // 6: 代襲相続（再代襲を含む3世代の例。長男が死亡し孫が代襲したが、
-    //    その孫もさらに死亡していたため、ひ孫が再代襲するケース）
+    // 6: 代襲相続（長男が先に死亡し、その子（孫）が代襲するケース。
+    //    再代襲（その孫も先に死亡していたとき、ひ孫が代襲するケース）は、孫の欄の「再代襲を入力」から入力できる）
     function sample6() {
       return {
         deceased: { name: '法務太郎', birth: '昭和18年2月2日', death: '令和7年6月1日', lastAddr: '広島県広島市中区紙屋町一丁目3番2号', lastHoseki: '岡山県岡山市北区駅元町1番地1' },
@@ -123,13 +123,7 @@
             id: nextId(), role: '（長男）', name: '法務一郎', birth: '昭和43年4月5日', death: '平成20年3月15日',
             addr: '広島県呉市中通二丁目5番3号', isApplicant: false, isCreator: false, isSuccessor: true, isAdopted: false, isIllegitimate: false,
             substitutes: [
-              {
-                id: nextId(), role: '（孫・代襲者）', name: '法務三郎', birth: '平成2年7月7日', death: '平成28年8月20日',
-                addr: '山口県下関市南部町5番1号', isApplicant: false, isCreator: false, isSuccessor: true,
-                substitutes: [
-                  { id: nextId(), role: '（ひ孫・再代襲者）', name: '法務四郎', birth: '平成25年3月3日', death: '', addr: '山口県山口市中央一丁目2番3号', isApplicant: true, isCreator: false, isSuccessor: true, substitutes: [] }
-                ]
-              }
+              { id: nextId(), role: '（孫・代襲者）', name: '法務三郎', birth: '平成2年7月7日', death: '', addr: '山口県下関市南部町5番1号', isApplicant: false, isCreator: false, isSuccessor: true, substitutes: [] }
             ]
           },
           { id: nextId(), role: '（二男）', name: '法務二郎', birth: '昭和46年6月6日', death: '', addr: '島根県松江市殿町8番地1', isApplicant: false, isCreator: false, isSuccessor: true, isAdopted: false, isIllegitimate: false, substitutes: [] }
